@@ -1,0 +1,18 @@
+{
+  "name": "gascontrol-pro",
+  "version": "1.0.0",
+  "description": "Sistema de Control de Stock de Gas Licuado - GasControl Pro",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "better-sqlite3": "^9.4.3",
+    "multer": "^1.4.5-lts.1",
+    "cors": "^2.8.5",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

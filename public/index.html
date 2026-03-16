@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0F172A">
+<title>GasControl Pro</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--p:#F59E08;--pd:#D97706;--bg:#0F172A;--bg2:#1E293B;--bg3:#334155;--t:#F1F5F9;--t2:#94A3B8;--ok:#10B981;--no:#EF4444;--info:#3B82F6;--pur:#8B5CF6;--r:12px}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--t);min-height:100vh}
+.hide{display:none!important}
+a{color:var(--info);text-decoration:none}
+
+/* Login */
+.login{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:20px;background:linear-gradient(135deg,#0F172A,#1E293B,#0F172A)}
+.lbox{background:var(--bg2);border-radius:var(--r);padding:28px;width:100%;max-width:380px;border:1px solid var(--bg3)}
+.fg{margin-bottom:14px}
+.fg label{display:block;font-size:13px;color:var(--t2);margin-bottom:5px}
+.fg input,.fg select,.fg textarea{width:100%;padding:11px;border-radius:8px;border:1px solid var(--bg3);background:var(--bg);color:var(--t);font-size:14px;outline:none}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--p)}
+.fg textarea{resize:vertical;font-family:monospace}
+.btn{padding:11px 20px;border-radius:8px;border:none;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;justify-content:center;transition:all .15s}
+.btn:active{transform:scale(.97)}
+.bp{background:var(--p);color:#000}.bp:hover{background:var(--pd)}
+.bs{background:var(--ok);color:#fff}.bd{background:var(--no);color:#fff}.bi{background:var(--info);color:#fff}
+.bo{background:transparent;border:1px solid var(--bg3);color:var(--t)}
+.bsm{padding:7px 12px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.error-msg{color:var(--no);font-size:13px;margin-top:8px;text-align:center}
+
+/* Layout */
+.app{display:flex;min-height:100vh}
+.side{width:230px;background:var(--bg2);padding:16px 0;border-right:1px solid var(--bg3);position:fixed;top:0;left:0;bottom:0;overflow-y:auto;z-index:100;transition:transform .3s}
+.side-h{padding:0 16px 14px;border-bottom:1px solid var(--bg3);margin-bottom:6px}
+.side-h h2{font-size:16px;color:var(--p)}
+.side-h small{color:var(--t2);font-size:11px}
+.ni{padding:10px 16px;cursor:pointer;display:flex;align-items:center;gap:9px;color:var(--t2);font-size:13px;border-left:3px solid transparent;transition:all .15s}
+.ni:hover{background:var(--bg3);color:var(--t)}
+.ni.ac{background:rgba(245,158,8,.1);color:var(--p);border-left-color:var(--p)}
+.ns{padding:8px 16px 4px;font-size:10px;text-transform:uppercase;color:var(--t2);letter-spacing:1px;margin-top:8px}
+.main{flex:1;margin-left:230px;padding:20px}
+
+/* Mobile */
+.mh{display:none;background:var(--bg2);padding:10px 14px;position:fixed;top:0;left:0;right:0;z-index:99;border-bottom:1px solid var(--bg3);justify-content:space-between;align-items:center}
+.mh h3{color:var(--p);font-size:15px}
+.ham{background:none;border:none;color:var(--t);font-size:22px;cursor:pointer}
+.ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:99}
+@media(max-width:768px){
+.side{transform:translateX(-100%)}.side.open{transform:translateX(0)}.ov.show{display:block}.mh{display:flex}
+.main{margin-left:0;padding:60px 10px 10px}.sg{grid-template-columns:repeat(2,1fr)!important}.tg{grid-template-columns:1fr!important}
+table{font-size:11px}th,td{padding:6px 4px}
+}
+
+/* Cards & Tables */
+.sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:18px}
+.sc{background:var(--bg2);border-radius:var(--r);padding:16px;border:1px solid var(--bg3)}
+.sc .ico{font-size:26px;margin-bottom:4px}.sc .val{font-size:24px;font-weight:800}.sc .lbl{color:var(--t2);font-size:12px;margin-top:2px}
+.sc.hl{border-color:var(--p);background:linear-gradient(135deg,rgba(245,158,8,.1),var(--bg2))}
+.cd{background:var(--bg2);border-radius:var(--r);padding:18px;border:1px solid var(--bg3);margin-bottom:14px}
+.cd-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.st{font-size:18px;font-weight:700;margin-bottom:16px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:8px;font-size:11px;text-transform:uppercase;color:var(--t2);border-bottom:1px solid var(--bg3)}
+td{padding:8px;border-bottom:1px solid rgba(51,65,85,.4);font-size:13px}
+tr:hover td{background:rgba(51,65,85,.2)}
+.bdg{padding:3px 9px;border-radius:16px;font-size:11px;font-weight:600;display:inline-block}
+.bdg-ok{background:rgba(16,185,129,.15);color:var(--ok)}.bdg-w{background:rgba(245,158,8,.15);color:var(--p)}
+.bdg-no{background:rgba(239,68,68,.15);color:var(--no)}.bdg-i{background:rgba(59,130,246,.15);color:var(--info)}
+.tg{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.bar{height:7px;background:var(--bg3);border-radius:4px;overflow:hidden;margin:6px 0}
+.bar-f{height:100%;border-radius:4px;transition:width .5s}
+
+/* Semaforo */
+.sem-row{display:flex;align-items:center;gap:12px;padding:11px 8px;border-bottom:1px solid var(--bg3)}
+.sem-dot{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+
+/* Driver */
+.dv{max-width:460px;margin:0 auto}
+.dh{background:linear-gradient(135deg,var(--p),var(--pd));border-radius:var(--r);padding:18px;margin-bottom:14px;color:#000}
+.ds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.ds>div{text-align:center;background:rgba(0,0,0,.15);border-radius:8px;padding:8px}
+.ds .v{font-size:18px;font-weight:800}.ds .l{font-size:10px;opacity:.8}
+.sb{width:100%;padding:14px;border-radius:var(--r);border:none;font-size:16px;font-weight:700;cursor:pointer;margin-bottom:10px}
+.sb:active{transform:scale(.98)}
+
+/* Modal */
+.mo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;align-items:center;justify-content:center;padding:14px}
+.mo.show{display:flex}
+.ml{background:var(--bg2);border-radius:var(--r);padding:22px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto}
+.ml h3{margin-bottom:14px;font-size:17px}
+.ps{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.po{padding:10px;border-radius:8px;border:2px solid var(--bg3);cursor:pointer;text-align:center;transition:all .15s}
+.po:hover{border-color:var(--p)}.po.sel{border-color:var(--p);background:rgba(245,158,8,.1)}
+.pys{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}
+.py{padding:8px 4px;border-radius:8px;border:2px solid var(--bg3);cursor:pointer;text-align:center;font-size:11px}
+.py:hover{border-color:var(--info)}.py.sel{border-color:var(--info);background:rgba(59,130,246,.1)}
+.td{background:var(--bg);border-radius:8px;padding:14px;text-align:center;margin:10px 0}
+.td .ta{font-size:30px;font-weight:800;color:var(--p)}
+.rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.ri{background:var(--bg);border-radius:8px;padding:14px;text-align:center}
+.ri .rv{font-size:20px;font-weight:800}.ri .rl{font-size:11px;color:var(--t2);margin-top:3px}
+
+/* Loading */
+.spinner{width:40px;height:40px;border:4px solid var(--bg3);border-top-color:var(--p);border-radius:50%;animation:spin .8s linear infinite;margin:40px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Toast */
+.toast{position:fixed;bottom:20px;right:20px;padding:12px 22px;border-radius:8px;font-weight:600;z-index:300;font-size:13px;transform:translateY(80px);opacity:0;transition:all .3s;box-shadow:0 4px 20px rgba(0,0,0,.4)}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.tok{background:var(--ok);color:#fff}.toast.tno{background:var(--no);color:#fff}
+.fade{animation:fadeIn .3s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media print{.side,.mh,.btn,.toast{display:none!important}.main{margin-left:0}body{background:#fff;color:#000}.cd,.sc{border:1px solid #ccc;background:#fff}}
+</style>
+</head>
+<body>
+
+<div id="loginScr" class="login">
+<div style="font-size:60px">🔥</div>
+<h1 style="font-size:28px;color:var(--p);margin:8px 0 4px">GasControl Pro</h1>
+<div style="color:var(--t2);margin-bottom:24px;font-size:14px">Sistema de Control de Stock de Gas Licuado</div>
+<div class="lbox">
+<h3 style="text-align:center;margin-bottom:18px">Iniciar Sesión</h3>
+<div class="fg"><label>Usuario</label><input type="text" id="lUser" placeholder="Ej: admin" value="admin"></div>
+<div class="fg"><label>Contraseña</label><input type="password" id="lPass" placeholder="Contraseña" value="1234"></div>
+<button class="btn bp" style="width:100%;padding:13px;font-size:15px" onclick="doLogin()" id="loginBtn">Ingresar al Sistema</button>
+<div id="loginError" class="error-msg hide"></div>
+<div style="margin-top:14px;font-size:12px;color:var(--t2);text-align:center">
+  👑 Dueño: owner / 1234<br>📋 Admin: admin / 1234<br>🚛 Chofer: carlosm / 1234
+</div>
+</div>
+</div>
+
+<div id="appScr" class="app hide">
+<div class="mh"><button class="ham" onclick="toggleSB()">☰</button><h3>🔥 GasControl</h3><span style="font-size:11px;color:var(--t2)" id="mUser"></span></div>
+<div class="ov" id="ov" onclick="toggleSB()"></div>
+<div class="side" id="sb">
+<div class="side-h"><h2>🔥 GasControl Pro</h2><small id="sbInfo"></small></div>
+<div id="navItems"></div>
+<div style="position:absolute;bottom:14px;left:0;right:0">
+<div class="ni" onclick="doLogout()" style="color:var(--no)">🚪 Cerrar Sesión</div>
+</div>
+</div>
+<div class="main" id="mainC"><div class="spinner"></div></div>
+</div>
+
+<div class="mo" id="modal"><div class="ml" id="modalC"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== API ==========
+let TOKEN='',USER=null;
+const API=async(url,opts={})=>{
+const r=await fetch('/api'+url,{...opts,headers:{'Content-Type':'application/json','Authorization':'Bearer '+TOKEN,...opts.headers},body:opts.body?JSON.stringify(opts.body):undefined});
+if(r.status===401){doLogout();throw new Error('Sesión expirada')}
+const data=await r.json();if(!r.ok)throw new Error(data.error||'Error');return data;
+};
+const el=id=>document.getElementById(id);
+const fmt=n=>'$'+Math.round(n).toLocaleString('es-CL');
+const fpay=p=>({efectivo:'💵 Efectivo',tarjeta:'💳 Tarjeta',transferencia:'🏦 Transfer.',cupon:'🎟️ Cupón',credito:'📝 Crédito',beneficio:'🎁 Beneficio'}[p]||p);
+const ROLE_LABELS={owner:'👑 Dueño',manager:'👔 Gerente',administrative:'📋 Administrativa',driver:'🚛 Chofer',admin:'👑 Dueño'};
+const ROLE_LEVEL={owner:4,manager:3,administrative:2,driver:1,admin:4};
+function isAdmin(){return USER&&ROLE_LEVEL[USER.role]>=2}
+function isManager(){return USER&&ROLE_LEVEL[USER.role]>=3}
+function isOwner(){return USER&&ROLE_LEVEL[USER.role]>=4}
+
+function toast(m,err){let t=el('toast');t.textContent=m;t.className='toast show '+(err?'tno':'tok');setTimeout(()=>t.className='toast',3e3)}
+function toggleSB(){el('sb').classList.toggle('open');el('ov').classList.toggle('show')}
+function closeSB(){el('sb').classList.remove('open');el('ov').classList.remove('show')}
+function showModal(html){el('modalC').innerHTML=html;el('modal').classList.add('show')}
+function closeModal(){el('modal').classList.remove('show')}
+el('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+
+// ========== AUTH ==========
+async function doLogin(){
+const btn=el('loginBtn');btn.disabled=true;btn.textContent='Ingresando...';
+el('loginError').classList.add('hide');
+try{
+const d=await API('/login',{method:'POST',body:{username:el('lUser').value,password:el('lPass').value}});
+TOKEN=d.token;USER=d.user;
+localStorage.setItem('gc_token',TOKEN);localStorage.setItem('gc_user',JSON.stringify(USER));
+el('loginScr').classList.add('hide');el('appScr').classList.remove('hide');
+el('mUser').textContent=USER.name;el('sbInfo').textContent=`${USER.name} | ${ROLE_LABELS[USER.role]||USER.role}`;
+buildNav();go(isAdmin()?'dashboard':'dpanel');
+}catch(e){el('loginError').textContent=e.message;el('loginError').classList.remove('hide')}
+btn.disabled=false;btn.textContent='Ingresar al Sistema';
+}
+function doLogout(){TOKEN='';USER=null;localStorage.removeItem('gc_token');localStorage.removeItem('gc_user');el('appScr').classList.add('hide');el('loginScr').classList.remove('hide')}
+
+// Auto-login
+(function(){
+const t=localStorage.getItem('gc_token'),u=localStorage.getItem('gc_user');
+if(t&&u){TOKEN=t;USER=JSON.parse(u);el('loginScr').classList.add('hide');el('appScr').classList.remove('hide');
+el('mUser').textContent=USER.name;el('sbInfo').textContent=`${USER.name} | ${ROLE_LABELS[USER.role]||USER.role}`;
+buildNav();go(isAdmin()?'dashboard':'dpanel');}
+})();
+
+// ========== NAV ==========
+const ADMIN_NAV=[
+{s:'Principal'},{id:'dashboard',i:'📊',l:'Dashboard'},{id:'warehouse',i:'🏭',l:'Bodega / Stock'},{id:'trucks',i:'🚛',l:'Camionetas'},
+{s:'Compras'},{id:'invoices',i:'🧾',l:'Facturas Compra'},{id:'prices',i:'💲',l:'Precios'},
+{s:'Operaciones'},{id:'trafficlight',i:'🚦',l:'Semáforo Clientes'},{id:'sales',i:'💰',l:'Ventas'},{id:'credits',i:'👥',l:'Créditos'},
+{s:'Informes'},{id:'reports',i:'📋',l:'Reportes'},
+{s:'Sistema',minRole:3},{id:'users',i:'👤',l:'Usuarios',minRole:3}
+];
+const DRIVER_NAV=[{s:'Mi Jornada'},{id:'dpanel',i:'📱',l:'Panel de Ventas'},{id:'dhist',i:'📋',l:'Mis Ventas'},{id:'dcredits',i:'👥',l:'Mis Créditos'}];
+
+function buildNav(){
+const level=ROLE_LEVEL[USER.role]||1;
+const items=level>=2?ADMIN_NAV:DRIVER_NAV;
+el('navItems').innerHTML=items.filter(n=>!n.minRole||level>=n.minRole).map(n=>n.s?`<div class="ns">${n.s}</div>`:`<div class="ni" data-v="${n.id}" onclick="go('${n.id}')">${n.i} ${n.l}</div>`).join('');
+}
+let currentView='';
+async function go(v){
+currentView=v;
+document.querySelectorAll('.ni').forEach(n=>n.classList.remove('ac'));
+document.querySelectorAll(`[data-v="${v}"]`).forEach(n=>n.classList.add('ac'));
+closeSB();el('mainC').innerHTML='<div class="spinner"></div>';
+try{await render(v)}catch(e){el('mainC').innerHTML=`<div class="cd"><p style="color:var(--no)">Error: ${e.message}</p><button class="btn bi" onclick="go('${v}')">Reintentar</button></div>`}
+}
+
+// ========== RENDER ==========
+async function render(v){
+switch(v){
+case'dashboard':await rDash();break;
+case'warehouse':await rWH();break;
+case'trucks':await rTrucks();break;
+case'invoices':await rInvoices();break;
+case'prices':await rPrices();break;
+case'trafficlight':await rSem();break;
+case'sales':await rSales();break;
+case'credits':await rCredits();break;
+case'reports':await rReports();break;
+case'users':await rUsers();break;
+case'dpanel':await rDPanel();break;
+case'dhist':await rDHist();break;
+case'dcredits':await rDCredits();break;
+}
+}
+
+function sc(ico,val,lbl,hl){return`<div class="sc${hl?' hl':''}"><div class="ico">${ico}</div><div class="val">${val}</div><div class="lbl">${lbl}</div></div>`}
+
+// ========== DASHBOARD ==========
+async function rDash(){
+const [stats,trucks,sales]=await Promise.all([API('/dashboard'),API('/trucks'),API('/sales?date='+new Date().toISOString().slice(0,10))]);
+let h=`<h2 class="st fade">📊 Dashboard General</h2><div class="sg fade">`;
+h+=sc('🏭',stats.warehouseStock,'Cilindros en Bodega',1);
+h+=sc('🚛',stats.truckStock,'En Camionetas');
+h+=sc('💰',fmt(stats.todaySalesAmount),'Ventas Hoy');
+h+=sc('📦',stats.todaySalesUnits,'Entregados Hoy');
+h+=`</div>`;
+h+=`<div class="cd fade"><div class="cd-h"><h3>🚛 Camionetas en Tiempo Real</h3></div><table><thead><tr><th>Camioneta</th><th>Chofer</th><th>Estado</th><th>Carga</th><th>Recaudado</th></tr></thead><tbody>`;
+trucks.forEach(t=>{
+let loaded=0,sold=0;(t.stock||[]).forEach(s=>{loaded+=s.loaded;sold+=s.sold});
+h+=`<tr><td><strong>${t.name}</strong></td><td>${t.driver_name||'-'}</td><td>${t.status==='en_ruta'?'<span class="bdg bdg-ok">En Ruta</span>':'<span class="bdg bdg-w">Bodega</span>'}</td><td>${loaded-sold}/${loaded}</td><td><strong>${fmt(t.sales?.total_sales||0)}</strong></td></tr>`;
+});
+h+=`</tbody></table></div>`;
+h+=`<div class="cd fade"><div class="cd-h"><h3>📈 Ventas Recientes</h3></div><table><thead><tr><th>Hora</th><th>Cam.</th><th>Producto</th><th>Pago</th><th>Total</th></tr></thead><tbody>`;
+sales.slice(0,10).forEach(s=>{
+const time=new Date(s.sold_at).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+h+=`<tr><td>${time}</td><td>${s.truck_name}</td><td>${s.icon} ${s.product_name}</td><td>${fpay(s.payment_method)}</td><td><strong>${fmt(s.total)}</strong></td></tr>`;
+});
+h+=`</tbody></table></div>`;
+el('mainC').innerHTML=h;
+}
+
+// ========== WAREHOUSE ==========
+async function rWH(){
+const [stock,movements]=await Promise.all([API('/warehouse/stock'),API('/warehouse/movements')]);
+let total=stock.reduce((a,s)=>a+s.quantity,0);
+let low=stock.filter(s=>s.quantity<s.min_stock).length;
+let h=`<h2 class="st">🏭 Gestión de Bodega</h2><div class="sg">${sc('📦',total,'Stock Total',1)}${sc('🔴',low,'Stock Bajo')}</div>`;
+h+=`<div class="cd"><div class="cd-h"><h3>📦 Inventario</h3><button class="btn bp bsm" onclick="openStockM()">+ Ingreso</button></div>`;
+h+=`<table><thead><tr><th>Producto</th><th>Stock</th><th>Mínimo</th><th>Estado</th><th>Precio</th><th>Acción</th></tr></thead><tbody>`;
+stock.forEach(s=>{
+let st=s.quantity<=0?'<span class="bdg bdg-no">AGOTADO</span>':s.quantity<s.min_stock?'<span class="bdg bdg-w">Bajo</span>':'<span class="bdg bdg-ok">OK</span>';
+h+=`<tr><td>${s.icon} ${s.name}</td><td><strong>${s.quantity}</strong></td><td>${s.min_stock}</td><td>${st}</td><td>${fmt(s.price)}</td><td><button class="btn bi bsm" onclick="quickStock(${s.product_id})">+50</button></td></tr>`;
+});
+h+=`</tbody></table></div>`;
+h+=`<div class="cd"><h3 style="margin-bottom:12px">📋 Movimientos de Hoy</h3><table><thead><tr><th>Hora</th><th>Tipo</th><th>Producto</th><th>Cant.</th><th>Detalle</th></tr></thead><tbody>`;
+movements.forEach(m=>{
+const time=new Date(m.created_at).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+h+=`<tr><td>${time}</td><td>${m.type==='ingreso'?'<span class="bdg bdg-ok">📥 Ingreso</span>':'<span class="bdg bdg-i">📤 Salida</span>'}</td><td>${m.icon} ${m.product_name}</td><td>${m.quantity}</td><td>${m.detail}</td></tr>`;
+});
+h+=`</tbody></table></div>`;
+el('mainC').innerHTML=h;
+}
+async function quickStock(pid){await API('/warehouse/stock/add',{method:'POST',body:{product_id:pid,quantity:50,detail:'Ingreso rápido'}});toast('+50 unidades');go('warehouse')}
+async function openStockM(){
+const prods=await API('/products');
+let h=`<h3>📥 Ingreso de Stock</h3>`;
+h+=`<div class="fg"><label>Producto</label><select id="m_prod">${prods.map(p=>`<option value="${p.id}">${p.icon} ${p.name}</option>`).join('')}</select></div>`;
+h+=`<div class="fg"><label>Cantidad</label><input type="number" id="m_qty" value="100" min="1"></div>`;
+h+=`<div class="fg"><label>Detalle</label><input type="text" id="m_det" placeholder="Proveedor o nota"></div>`;
+h+=`<div style="display:flex;gap:8px;margin-top:12px"><button class="btn bp" style="flex:1" onclick="doAddStock()">✅ Confirmar</button><button class="btn bo" onclick="closeModal()">Cancelar</button></div>`;
+showModal(h);
+}
+async function doAddStock(){
+await API('/warehouse/stock/add',{method:'POST',body:{product_id:+el('m_prod').value,quantity:+el('m_qty').value,detail:el('m_det').value||'Ingreso manual'}});
+closeModal();toast('Stock ingresado');go('warehouse');
+}
+
+// ========== TRUCKS ==========
+async function rTrucks(){
+const trucks=await API('/trucks');
+let h=`<h2 class="st">🚛 Gestión de Camionetas</h2><div class="tg">`;
+trucks.forEach(t=>{
+let loaded=0,sold=0;
+(t.stock||[]).forEach(s=>{loaded+=s.loaded;sold+=s.sold});
+let r=loaded-sold,pct=loaded>0?(r/loaded*100):0;
+let bc=pct>50?'var(--ok)':pct>20?'var(--p)':'var(--no)';
+h+=`<div class="cd" style="margin-bottom:0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div><div style="font-weight:700;font-size:15px">🚛 ${t.name}</div><div style="font-size:11px;color:var(--t2)">${t.plate} - ${t.driver_name||'Sin chofer'}</div></div>${t.status==='en_ruta'?'<span class="bdg bdg-ok">🟢 En Ruta</span>':'<span class="bdg bdg-w">🟡 Bodega</span>'}</div>`;
+h+=`<div style="font-size:12px;color:var(--t2);margin-bottom:4px">📍 ${t.zone||'-'}</div>`;
+(t.stock||[]).forEach(s=>{if(s.loaded>0)h+=`<div style="display:flex;justify-content:space-between;font-size:11px;padding:1px 0"><span>${s.icon} ${s.product_name}</span><span>${s.loaded-s.sold}/${s.loaded}</span></div>`});
+h+=`<div class="bar"><div class="bar-f" style="width:${pct}%;background:${bc}"></div></div>`;
+h+=`<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--t2)"><span>${r} restantes</span><span>${fmt(t.sales?.total_sales||0)}</span></div>`;
+h+=`<div style="display:flex;gap:6px;margin-top:8px"><button class="btn bp bsm" onclick="openLoadM(${t.id})">📦 Cargar</button></div></div>`;
+});
+h+=`</div>`;
+el('mainC').innerHTML=h;
+}
+async function openLoadM(tid){
+const [trucks,stock,prods]=await Promise.all([API('/trucks'),API('/warehouse/stock'),API('/products')]);
+const t=trucks.find(x=>x.id===tid);
+let h=`<h3>📦 Cargar ${t.name}</h3><p style="color:var(--t2);font-size:13px;margin-bottom:14px">${t.driver_name||'Sin chofer'} | ${t.zone||''}</p>`;
+prods.forEach(p=>{
+const ws=stock.find(s=>s.product_id===p.id);
+const ts=(t.stock||[]).find(s=>s.product_id===p.id);
+const inTruck=ts?(ts.loaded-ts.sold):0;
+h+=`<div class="fg"><label>${p.icon} ${p.name} (Camioneta: ${inTruck} | Bodega: ${ws?.quantity||0})</label><input type="number" id="ld_${p.id}" value="0" min="0" max="${ws?.quantity||0}"></div>`;
+});
+h+=`<input type="hidden" id="ld_tid" value="${tid}">`;
+h+=`<div style="display:flex;gap:8px;margin-top:12px"><button class="btn bp" style="flex:1" onclick="doLoad()">✅ Confirmar Carga</button><button class="btn bo" onclick="closeModal()">Cancelar</button></div>`;
+showModal(h);
+}
+async function doLoad(){
+const tid=+el('ld_tid').value;
+const prods=await API('/products');
+const items=prods.map(p=>({product_id:p.id,quantity:+(el('ld_'+p.id)?.value||0)})).filter(i=>i.quantity>0);
+if(items.length===0){toast('Ingresa cantidades',true);return}
+await API(`/trucks/${tid}/load`,{method:'POST',body:{items}});
+closeModal();toast('Camioneta cargada');go('trucks');
+}
+
+// ========== TRAFFIC LIGHT ==========
+async function rSem(){
+const customers=await API('/customers');
+let red=customers.filter(c=>c.urgency===3).length;
+let yel=customers.filter(c=>c.urgency===2).length;
+let grn=customers.filter(c=>c.urgency===1).length;
+let h=`<h2 class="st">🚦 Semáforo de Clientes</h2>`;
+h+=`<div class="sg">${sc('🔴',red,'SIN GAS - Atender YA',1)}${sc('🟡',yel,'Por Acabarse')}${sc('🟢',grn,'Abastecidos')}${sc('👥',customers.length,'Total')}</div>`;
+h+=`<div class="cd"><div class="cd-h"><h3>🚦 Estado</h3><div style="display:flex;gap:6px;flex-wrap:wrap">
+<button class="btn bs bsm" onclick="openWAModal()">📱 Importar WhatsApp</button>
+<select id="semFilt" onchange="filterSem()" style="padding:6px;border-radius:6px;background:var(--bg);color:var(--t);border:1px solid var(--bg3);font-size:12px"><option value="all">Todos</option><option value="3">🔴 Sin Gas</option><option value="2">🟡 Por acabarse</option><option value="1">🟢 OK</option></select>
+<input id="semSearch" placeholder="Buscar..." oninput="filterSem()" style="padding:6px;border-radius:6px;background:var(--bg);color:var(--t);border:1px solid var(--bg3);font-size:12px;width:130px">
+</div></div>`;
+customers.forEach(c=>{
+const colors={red:['#EF4444','rgba(239,68,68,.15)','🔴'],yellow:['#F59E08','rgba(245,158,8,.15)','🟡'],green:['#10B981','rgba(16,185,129,.15)','🟢'],gray:['#94A3B8','rgba(148,163,184,.15)','⚪']};
+const[col,bg,emoji]=colors[c.traffic_light]||colors.gray;
+const btn=c.urgency>=2?`<button class="btn bsm ${c.urgency===3?'bd':'bp'}" onclick="toast('📱 Contactar: ${c.phone||"Sin tel."}')" style="flex-shrink:0;margin-left:6px">📞</button>`:'';
+h+=`<div class="sem-row" data-urg="${c.urgency}" data-name="${c.name.toLowerCase()}" style="${c.urgency===3?'background:rgba(239,68,68,.04)':''}">
+<div class="sem-dot" style="background:${bg}">${emoji}</div>
+<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px">${c.name}</div>
+<div style="font-size:11px;color:var(--t2)">📞 ${c.phone||'-'} | ${c.product_icon||'📦'} ${c.product_name||'-'} | 📍 ${c.zone||'-'}</div>
+<div style="font-size:11px;color:var(--t2)">Última: ${c.last_purchase_date||'-'} | Cada ${c.avg_purchase_days||'?'} días | Compras: ${c.total_purchases}</div></div>
+<div style="text-align:right;flex-shrink:0"><span class="bdg" style="background:${bg};color:${col}">${c.traffic_label}</span><div style="font-size:10px;color:${col};margin-top:3px">${c.traffic_desc}</div></div>${btn}</div>`;
+});
+h+=`</div>`;
+el('mainC').innerHTML=h;
+}
+function filterSem(){
+const f=el('semFilt')?.value||'all',s=(el('semSearch')?.value||'').toLowerCase();
+document.querySelectorAll('.sem-row').forEach(r=>{let show=true;if(f!=='all'&&r.dataset.urg!==f)show=false;if(s&&!r.dataset.name.includes(s))show=false;r.style.display=show?'flex':'none'});
+}
+
+// ========== WHATSAPP ==========
+function openWAModal(){
+let h=`<h3>📱 Importar desde WhatsApp</h3>
+<p style="color:var(--t2);font-size:13px;margin-bottom:10px">Sube el archivo .txt exportado de WhatsApp o pega el texto del chat.</p>
+<div class="fg"><label>Archivo .txt de WhatsApp</label><input type="file" id="waFile" accept=".txt,.text" style="padding:8px" onchange="loadWAFile()"></div>
+<div class="fg"><label>O pega el texto aquí:</label><textarea id="waText" rows="6" placeholder="Pega el chat de WhatsApp aquí..."></textarea></div>
+<button class="btn bi" style="width:100%;margin-bottom:12px" onclick="parseWA()">🔍 Analizar Chat</button>
+<div id="waResults"></div>`;
+showModal(h);
+}
+function loadWAFile(){
+const file=el('waFile').files[0];
+if(!file)return;
+const reader=new FileReader();
+reader.onload=e=>el('waText').value=e.target.result;
+reader.readAsText(file);
+toast('Archivo cargado: '+file.name);
+}
+async function parseWA(){
+const text=el('waText').value;
+if(!text.trim()){toast('Pega o sube un chat',true);return}
+try{
+const result=await fetch('/api/whatsapp/parse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})}).then(r=>r.json());
+if(result.customersFound===0){el('waResults').innerHTML='<p style="color:var(--no)">⚠️ No se encontraron clientes.</p>';return}
+let h=`<h4 style="color:var(--ok);margin-bottom:8px">✅ ${result.customersFound} clientes encontrados (${result.totalLines} líneas analizadas):</h4>`;
+result.customers.forEach(c=>{
+h+=`<div style="padding:8px;border-bottom:1px solid var(--bg3);font-size:12px"><div style="font-weight:700">${c.name}</div>
+<div style="color:var(--t2)">📞 ${c.phone||'Sin tel.'} | Producto: ${c.product||'gas11'} | Última: ${c.lastPurchaseDate||'-'} | Compras: ${c.totalPurchases} | Cada ~${c.avgDays} días</div></div>`;
+});
+h+=`<button class="btn bs" style="width:100%;margin-top:12px" onclick="doImportWA()">📥 Importar ${result.customersFound} Clientes</button>`;
+el('waResults').innerHTML=h;
+window._waParsed=result.customers;
+}catch(e){toast('Error: '+e.message,true)}
+}
+async function doImportWA(){
+if(!window._waParsed)return;
+const result=await API('/whatsapp/import',{method:'POST',body:{customers:window._waParsed}});
+closeModal();toast(`✅ ${result.added} nuevos, ${result.updated} actualizados`);go('trafficlight');
+}
+
+// ========== SALES ==========
+async function rSales(){
+const sales=await API('/sales');
+let tAmt=0,tUni=0;sales.forEach(s=>{tAmt+=s.total;tUni+=s.quantity});
+let h=`<h2 class="st">💰 Ventas del Día</h2><div class="sg">${sc('💵',fmt(tAmt),'Total',1)}${sc('📦',tUni,'Unidades')}</div>`;
+h+=`<div class="cd"><h3 style="margin-bottom:12px">📋 Detalle</h3><table><thead><tr><th>Hora</th><th>Cam.</th><th>Producto</th><th>Cant.</th><th>Pago</th><th>Total</th></tr></thead><tbody>`;
+sales.forEach(s=>{const time=new Date(s.sold_at).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+h+=`<tr><td>${time}</td><td>${s.truck_name}</td><td>${s.icon} ${s.product_name}</td><td>${s.quantity}</td><td>${fpay(s.payment_method)}</td><td><strong>${fmt(s.total)}</strong></td></tr>`});
+h+=`</tbody></table></div>`;el('mainC').innerHTML=h;
+}
+
+// ========== CREDITS ==========
+async function rCredits(){
+const credits=await API('/credits');
+let pend=credits.filter(c=>c.status==='pendiente'),paid=credits.filter(c=>c.status==='pagado');
+let debt=pend.reduce((a,c)=>a+c.amount,0),collected=paid.reduce((a,c)=>a+c.amount,0);
+let h=`<h2 class="st">👥 Créditos y Cobros</h2><div class="sg">${sc('📋',pend.length,'Pendientes')}${sc('💰',fmt(debt),'Deuda Total',1)}${sc('✅',paid.length,'Cobrados')}${sc('💵',fmt(collected),'Recaudado')}</div>`;
+// Filter tabs
+h+=`<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+<button class="btn bp bsm _cfilt" onclick="filterCredits('all',this)" style="opacity:.6">Todos (${credits.length})</button>
+<button class="btn bsm _cfilt" style="background:var(--p);color:#000" onclick="filterCredits('pendiente',this)">⏳ Pendientes (${pend.length})</button>
+<button class="btn bs bsm _cfilt" style="opacity:.6" onclick="filterCredits('pagado',this)">✅ Cobrados (${paid.length})</button>
+</div>`;
+h+=`<div class="cd"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Producto</th><th>Monto</th><th>Otorgó</th><th>Estado</th><th>Cobrado por</th><th>Acción</th></tr></thead><tbody>`;
+credits.forEach(c=>{
+let bdg;
+if(c.status==='pendiente')bdg='<span class="bdg bdg-w">⏳ Pendiente</span>';
+else if(c.status==='beneficio')bdg='<span class="bdg" style="background:rgba(139,92,246,.15);color:#8B5CF6">🎁 Beneficio</span>';
+else if(c.status==='anulado')bdg='<span class="bdg bdg-no">✕ Anulado</span>';
+else bdg='<span class="bdg bdg-ok">✅ Pagado</span>';
+let act='';
+if(c.status==='pendiente'){
+act=`<button class="btn bs bsm" onclick="payCredit(${c.id})" title="Cobrar">💵 Cobrar</button>`;
+if(isAdmin())act+=` <button class="btn bd bsm" onclick="cancelCredit(${c.id})" title="Anular" style="margin-left:4px">✕</button>`;
+}
+if(c.status==='pagado')act=`<button class="btn bo bsm" onclick="creditHistory(${c.id})" title="Ver historial">📜</button>`;
+const prodInfo=c.product_icon?`${c.product_icon} ${c.product_name||''}`:'';
+h+=`<tr data-cstatus="${c.status}"><td>${c.sale_date?.slice(0,10)||c.created_at?.slice(0,10)||'-'}</td><td><strong>${c.customer_name||'Sin cliente'}</strong><br><small style="color:var(--t2)">${c.customer_phone||''}</small></td><td>${prodInfo}</td><td><strong>${c.amount>0?fmt(c.amount):'Donación'}</strong></td><td style="font-size:11px">${c.issued_by_name||'-'}<br><small style="color:var(--t2)">${c.truck_name||''}</small></td><td>${bdg}</td><td style="font-size:11px">${c.collected_by_name||'-'}${c.paid_at?'<br><small style="color:var(--t2)">'+c.paid_at.slice(0,10)+'</small>':''}</td><td>${act}</td></tr>`});
+h+=`</tbody></table></div>`;
+el('mainC').innerHTML=h;
+}
+function filterCredits(status,btn){
+document.querySelectorAll('._cfilt').forEach(b=>b.style.opacity='.6');btn.style.opacity='1';
+document.querySelectorAll('[data-cstatus]').forEach(r=>{
+r.style.display=(status==='all'||r.dataset.cstatus===status)?'':'none';
+});
+}
+async function payCredit(id){
+let h=`<h3>💵 Cobrar Crédito</h3>`;
+h+=`<div class="fg"><label>Nota de cobro (opcional)</label><input type="text" id="pay_note" placeholder="Ej: Pagó en efectivo, Cobrado en visita..."></div>`;
+h+=`<div style="display:flex;gap:8px;margin-top:12px"><button class="btn bs" style="flex:1" onclick="doPayCredit(${id})">✅ Confirmar Cobro</button><button class="btn bo" onclick="closeModal()">Cancelar</button></div>`;
+showModal(h);
+}
+async function doPayCredit(id){
+try{
+await API(`/credits/${id}/pay`,{method:'PUT',body:{note:el('pay_note')?.value||''}});
+closeModal();toast('✅ Crédito cobrado');go('credits');
+}catch(e){toast(e.message,true)}
+}
+async function cancelCredit(id){
+if(!confirm('¿Seguro que quieres anular este crédito?'))return;
+try{
+await API(`/credits/${id}/cancel`,{method:'PUT',body:{note:'Anulado por administrador'}});
+toast('✕ Crédito anulado');go('credits');
+}catch(e){toast(e.message,true)}
+}
+async function creditHistory(id){
+try{
+const hist=await API(`/credits/${id}/history`);
+let h=`<h3>📜 Historial del Crédito</h3>`;
+if(hist.length===0)h+=`<p style="color:var(--t2)">Sin historial registrado.</p>`;
+else{
+h+=`<table><thead><tr><th>Fecha</th><th>Acción</th><th>Realizado por</th><th>Detalle</th></tr></thead><tbody>`;
+hist.forEach(e=>{
+h+=`<tr><td>${e.created_at?.slice(0,16).replace('T',' ')||'-'}</td><td>${e.action==='cobro'?'✅ Cobro':'✕ Anulación'}</td><td>${e.performed_by_name||'-'}</td><td style="font-size:12px">${e.detail||'-'}</td></tr>`;
+});
+h+=`</tbody></table>`;
+}
+h+=`<button class="btn bo" style="margin-top:12px" onclick="closeModal()">Cerrar</button>`;
+showModal(h);
+}catch(e){toast(e.message,true)}
+}
+
+// ========== DRIVER CREDITS (mis créditos) ==========
+async function rDCredits(){
+const credits=await API('/credits');
+// Show only credits issued by this driver
+const mine=credits.filter(c=>c.issued_by===USER.id||(!c.issued_by));
+let pend=mine.filter(c=>c.status==='pendiente');
+let h=`<div class="dv"><h2 class="st">👥 Mis Créditos Otorgados</h2>`;
+h+=`<div class="sg">${sc('📋',pend.length,'Pendientes')}${sc('💰',fmt(pend.reduce((a,c)=>a+c.amount,0)),'Por Cobrar',1)}</div>`;
+h+=`<div class="cd"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Monto</th><th>Estado</th><th>Acción</th></tr></thead><tbody>`;
+mine.forEach(c=>{
+const bdg=c.status==='pendiente'?'<span class="bdg bdg-w">⏳</span>':c.status==='pagado'?'<span class="bdg bdg-ok">✅</span>':'<span class="bdg bdg-no">✕</span>';
+const act=c.status==='pendiente'?`<button class="btn bs bsm" onclick="payCredit(${c.id})">💵</button>`:'';
+h+=`<tr><td>${c.created_at?.slice(0,10)||'-'}</td><td>${c.customer_name||'-'}</td><td><strong>${fmt(c.amount)}</strong></td><td>${bdg}</td><td>${act}</td></tr>`;
+});
+h+=`</tbody></table></div>`;
+h+=`<button class="btn bi" onclick="go('dpanel')">← Volver</button></div>`;
+el('mainC').innerHTML=h;
+}
+
+// ========== USER MANAGEMENT ==========
+async function rUsers(){
+const [users,trucks]=await Promise.all([API('/users'),API('/trucks')]);
+let h=`<h2 class="st">👤 Gestión de Usuarios</h2>`;
+h+=`<div class="sg">${sc('👤',users.length,'Usuarios Total')}${sc('🚛',users.filter(u=>u.role==='driver').length,'Choferes')}${sc('👔',users.filter(u=>u.role!=='driver').length,'Administrativos')}</div>`;
+h+=`<div class="cd"><div class="cd-h"><h3>👤 Usuarios del Sistema</h3>`;
+if(isManager())h+=`<button class="btn bp bsm" onclick="openUserM()">+ Nuevo Usuario</button>`;
+h+=`</div><table><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Camioneta</th><th>Teléfono</th><th>Estado</th><th>Acción</th></tr></thead><tbody>`;
+const rl={'owner':'👑 Dueño','manager':'👔 Gerente','administrative':'📋 Administrativa','driver':'🚛 Chofer'};
+users.forEach(u=>{
+const status=u.active?'<span class="bdg bdg-ok">Activo</span>':'<span class="bdg bdg-no">Inactivo</span>';
+let acts='';
+if(isManager()&&ROLE_LEVEL[USER.role]>ROLE_LEVEL[u.role]){
+acts=`<button class="btn bp bsm" onclick="editUserM(${u.id})">✏️</button>`;
+if(u.active)acts+=` <button class="btn bd bsm" onclick="toggleUser(${u.id},0)" style="margin-left:4px">🚫</button>`;
+else acts+=` <button class="btn bs bsm" onclick="toggleUser(${u.id},1)" style="margin-left:4px">✅</button>`;
+}
+h+=`<tr><td><strong>${u.name}</strong></td><td>${u.username}</td><td>${rl[u.role]||u.role}</td><td>${u.truck_name||'-'}</td><td>${u.phone||'-'}</td><td>${status}</td><td>${acts}</td></tr>`;
+});
+h+=`</tbody></table></div>`;
+h+=`<div class="cd" style="padding:14px;background:rgba(59,130,246,.05);border-color:var(--info)"><p style="font-size:13px;color:var(--t2)">💡 <strong>Roles:</strong> 👑 Dueño (acceso total) → 👔 Gerente (gestiona todo excepto otros gerentes) → 📋 Administrativa (opera el sistema) → 🚛 Chofer (vende y cobra sus créditos)</p></div>`;
+el('mainC').innerHTML=h;
+window._usersData=users;window._trucksData=trucks;
+}
+async function openUserM(uid){
+const trucks=window._trucksData||await API('/trucks');
+let u=uid?window._usersData.find(x=>x.id===uid):null;
+let h=`<h3>${u?'✏️ Editar':'+ Nuevo'} Usuario</h3>`;
+h+=`<div class="fg"><label>Nombre Completo</label><input type="text" id="u_name" value="${u?.name||''}" placeholder="Ej: Carlos Mendoza"></div>`;
+if(!u)h+=`<div class="fg"><label>Nombre de Usuario (login)</label><input type="text" id="u_user" value="" placeholder="Ej: carlosm"></div>`;
+h+=`<div class="fg"><label>${u?'Nueva Contraseña (dejar vacío para no cambiar)':'Contraseña'}</label><input type="password" id="u_pass" value="" placeholder="${u?'Dejar vacío...':'1234'}"></div>`;
+h+=`<div class="fg"><label>Rol</label><select id="u_role">`;
+const myLevel=ROLE_LEVEL[USER.role]||0;
+if(myLevel>1)h+=`<option value="driver" ${u?.role==='driver'?'selected':''}>🚛 Chofer</option>`;
+if(myLevel>2)h+=`<option value="administrative" ${u?.role==='administrative'?'selected':''}>📋 Administrativa</option>`;
+if(myLevel>3)h+=`<option value="manager" ${u?.role==='manager'?'selected':''}>👔 Gerente</option>`;
+h+=`</select></div>`;
+h+=`<div class="fg"><label>Camioneta Asignada (solo choferes)</label><select id="u_truck"><option value="">Sin camioneta</option>${trucks.map(t=>`<option value="${t.id}" ${u?.truck_id===t.id?'selected':''}>${t.name} - ${t.zone||''}</option>`).join('')}</select></div>`;
+h+=`<div class="fg"><label>Teléfono</label><input type="text" id="u_phone" value="${u?.phone||''}" placeholder="555-0000"></div>`;
+h+=`<div style="display:flex;gap:8px;margin-top:12px"><button class="btn bp" style="flex:1" onclick="saveUser(${u?.id||'null'})">${u?'✅ Guardar':'+ Crear Usuario'}</button><button class="btn bo" onclick="closeModal()">Cancelar</button></div>`;
+showModal(h);
+}
+function editUserM(id){openUserM(id)}
+async function saveUser(id){
+const body={name:el('u_name').value,role:el('u_role').value,truck_id:+el('u_truck').value||null,phone:el('u_phone').value};
+if(el('u_pass').value)body.password=el('u_pass').value;
+if(!id){
+body.username=el('u_user').value;
+if(!body.username||!body.name){toast('Nombre y usuario son requeridos',true);return}
+if(!body.password){toast('Ingresa una contraseña',true);return}
+}
+try{
+if(id)await API(`/users/${id}`,{method:'PUT',body});
+else await API('/users',{method:'POST',body});
+closeModal();toast(id?'✅ Usuario actualizado':'✅ Usuario creado');go('users');
+}catch(e){toast(e.message,true)}
+}
+async function toggleUser(id,active){
+try{await API(`/users/${id}`,{method:'PUT',body:{active}});toast(active?'✅ Activado':'🚫 Desactivado');go('users')}catch(e){toast(e.message,true)}
+}
+
+// ========== REPORTS ==========
+async function rReports(){
+let h=`<h2 class="st">📋 Reportes</h2><button class="btn bp" style="font-size:17px;padding:14px 30px;margin-bottom:18px" onclick="genReport()">📊 GENERAR REPORTE CON UN CLICK</button><div id="repC"></div>`;
+el('mainC').innerHTML=h;
+}
+async function genReport(){
+const r=await API('/reports/daily');const s=r.summary;
+let h=`<div class="cd"><h3 style="margin-bottom:12px">📊 Resumen - ${r.date}</h3><div class="rg">`;
+[{v:fmt(s.total_amount),l:'Total',c:'var(--p)'},{v:s.total_units,l:'Unidades'},{v:fmt(s.cash),l:'💵 Efectivo',c:'var(--ok)'},{v:fmt(s.card),l:'💳 Tarjeta',c:'var(--info)'},{v:fmt(s.transfer),l:'🏦 Transfer.',c:'var(--pur)'},{v:fmt(s.credit),l:'📝 Crédito'}].forEach(x=>{
+h+=`<div class="ri"><div class="rv" style="color:${x.c||'var(--t)'}">${x.v}</div><div class="rl">${x.l}</div></div>`});
+h+=`</div></div>`;
+h+=`<div class="cd"><h3 style="margin-bottom:12px">🚛 Por Camioneta</h3><table><thead><tr><th>Cam.</th><th>Chofer</th><th>Vendidos</th><th>Recaudado</th><th>Efectivo</th><th>Tarjeta</th></tr></thead><tbody>`;
+r.byTruck.forEach(t=>{h+=`<tr><td>${t.truck_name}</td><td>${t.driver_name||'-'}</td><td>${t.sold}</td><td><strong>${fmt(t.amount)}</strong></td><td>${fmt(t.cash)}</td><td>${fmt(t.card)}</td></tr>`});
+h+=`</tbody></table></div>`;
+h+=`<div class="cd"><h3 style="margin-bottom:12px">📦 Por Producto</h3><table><thead><tr><th>Producto</th><th>Vendidos</th><th>Ingreso</th></tr></thead><tbody>`;
+r.byProduct.forEach(p=>{h+=`<tr><td>${p.icon} ${p.name}</td><td>${p.sold}</td><td><strong>${fmt(p.amount)}</strong></td></tr>`});
+h+=`</tbody></table></div>`;
+if(r.byLocation.length){
+h+=`<div class="cd"><h3 style="margin-bottom:12px">📍 Lugares</h3><table><thead><tr><th>Ubicación</th><th>Ventas</th><th>Monto</th></tr></thead><tbody>`;
+r.byLocation.forEach(l=>{h+=`<tr><td>📍 ${l.location}</td><td>${l.units}</td><td><strong>${fmt(l.amount)}</strong></td></tr>`});
+h+=`</tbody></table></div>`}
+h+=`<button class="btn bi" onclick="window.print()">🖨️ Imprimir</button>`;
+el('repC').innerHTML=h;toast('📊 Reporte generado');
+}
+
+// ========== DRIVER PANEL ==========
+async function rDPanel(){
+if(!USER.truck_id){el('mainC').innerHTML='<div class="cd"><p>No tienes camioneta asignada.</p></div>';return}
+const[trucks,prods]=await Promise.all([API('/trucks'),API('/products')]);
+const t=trucks.find(x=>x.id===USER.truck_id);if(!t){el('mainC').innerHTML='<div class="cd">Error</div>';return}
+let tl=0,ts=0;(t.stock||[]).forEach(s=>{tl+=s.loaded;ts+=s.sold});
+let h=`<div class="dv"><div class="dh"><h2 style="font-size:17px">🚛 Panel del Chofer</h2><div style="font-size:13px;margin-top:3px">${USER.name} - ${t.name} | ${t.zone||''}</div>
+<div class="ds"><div><div class="v">${tl}</div><div class="l">Cargados</div></div><div><div class="v">${ts}</div><div class="l">Vendidos</div></div><div><div class="v">${fmt(t.sales?.total_sales||0)}</div><div class="l">Recaudado</div></div></div></div>`;
+h+=`<div class="cd" style="padding:12px"><h4 style="margin-bottom:6px;font-size:13px">📦 Mi Carga</h4>`;
+(t.stock||[]).forEach(s=>{if(s.loaded>0){let r=s.loaded-s.sold,pct=(r/s.loaded*100),bc=pct>50?'var(--ok)':pct>20?'var(--p)':'var(--no)';
+h+=`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--bg3)"><span style="font-size:18px">${s.icon}</span><div style="flex:1"><div style="font-size:12px;font-weight:600">${s.product_name}</div><div class="bar"><div class="bar-f" style="width:${pct}%;background:${bc}"></div></div></div><span style="font-weight:700">${r}</span><span style="font-size:10px;color:var(--t2)">/${s.loaded}</span></div>`}});
+h+=`</div>`;
+h+=`<button class="sb" style="background:var(--ok);color:#fff" onclick="openSaleM(${t.id})">🛒 REGISTRAR VENTA</button>`;
+h+=`<button class="sb" style="background:var(--info);color:#fff" onclick="go('dhist')">📋 MIS VENTAS HOY</button>`;
+h+=`<button class="sb" style="background:var(--no);color:#fff" onclick="doClosing(${t.id})">📋 CERRAR MI DÍA (1 Click)</button></div>`;
+el('mainC').innerHTML=h;
+window._truckData=t;window._prodsData=prods;
+}
+
+// ========== DRIVER SALE ==========
+let _selProd=null,_selPay='efectivo';
+async function openSaleM(tid){
+const t=window._truckData,prods=window._prodsData;
+_selProd=null;_selPay='efectivo';
+let h=`<h3>🛒 Registrar Venta</h3><div style="font-size:13px;color:var(--t2);margin-bottom:8px">Producto:</div><div class="ps">`;
+(t.stock||[]).forEach(s=>{let av=s.loaded-s.sold;if(av>0){const p=prods.find(x=>x.id===s.product_id);
+h+=`<div class="po" onclick="pickP(this,${p.id})" data-pid="${p.id}"><div style="font-size:22px">${p.icon}</div><div style="font-size:12px;margin-top:3px">${p.name}</div><div style="font-size:14px;font-weight:700;color:var(--p)">${fmt(p.price)}</div><div style="font-size:10px;color:var(--t2)">Disp: ${av}</div></div>`}});
+h+=`</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="fg"><label>Cantidad</label><input type="number" id="s_qty" value="1" min="1" oninput="calcST()"></div><div class="fg"><label>Descuento ($)</label><input type="number" id="s_disc" value="0" min="0" oninput="calcST()"></div></div>`;
+h+=`<div style="font-size:13px;color:var(--t2);margin-bottom:8px">Forma de pago:</div><div class="pys">`;
+[['efectivo','💵','Efectivo'],['tarjeta','💳','Tarjeta'],['transferencia','🏦','Transfer.'],['cupon','🎟️','Cupón'],['credito','📝','Crédito'],['beneficio','🎁','Beneficio']].forEach(([id,ico,lbl])=>{
+h+=`<div class="py${id==='efectivo'?' sel':''}" onclick="pickPay(this,'${id}')" data-pay="${id}"><div style="font-size:18px">${ico}</div>${lbl}</div>`});
+h+=`</div><div id="s_creditF" class="hide"><div class="fg"><label>Cliente / Organización</label><input type="text" id="s_client" placeholder="Nombre"></div><div class="fg"><label>Teléfono</label><input type="text" id="s_phone" placeholder="Teléfono"></div></div>`;
+h+=`<div class="fg"><label>Ubicación</label><input type="text" id="s_loc" placeholder="Dirección"></div>`;
+h+=`<div class="fg"><label>Nota</label><input type="text" id="s_note" placeholder="Opcional"></div>`;
+h+=`<div class="td"><div style="font-size:13px;color:var(--t2)">TOTAL</div><div class="ta" id="s_total">$0</div></div>`;
+h+=`<input type="hidden" id="s_tid" value="${tid}">`;
+h+=`<div style="display:flex;gap:8px"><button class="btn bs" style="flex:1" onclick="doSale()">✅ Confirmar</button><button class="btn bo" onclick="closeModal()">Cancelar</button></div>`;
+showModal(h);
+}
+function pickP(e,pid){document.querySelectorAll('.po').forEach(o=>o.classList.remove('sel'));e.classList.add('sel');_selProd=pid;calcST()}
+function pickPay(e,pid){document.querySelectorAll('.py').forEach(o=>o.classList.remove('sel'));e.classList.add('sel');_selPay=pid;
+const cf=el('s_creditF');if(cf)cf.classList.toggle('hide',pid!=='credito'&&pid!=='beneficio');calcST()}
+function calcST(){
+if(!_selProd){el('s_total').textContent='$0';return}
+const p=window._prodsData.find(x=>x.id===_selProd);
+let t=Math.max(0,p.price*(+el('s_qty').value||0)-(+el('s_disc').value||0));
+if(_selPay==='beneficio')t=0;
+el('s_total').textContent=fmt(t);
+}
+async function doSale(){
+if(!_selProd){toast('Selecciona producto',true);return}
+try{
+await API('/sales',{method:'POST',body:{truck_id:+el('s_tid').value,product_id:_selProd,quantity:+el('s_qty').value,
+discount:+el('s_disc').value||0,payment_method:_selPay,location:el('s_loc').value,note:el('s_note').value,
+customer_name:el('s_client')?.value||'',customer_phone:el('s_phone')?.value||''}});
+closeModal();toast('✅ Venta registrada');go('dpanel');
+}catch(e){toast(e.message,true)}
+}
+
+// ========== DRIVER HISTORY ==========
+async function rDHist(){
+if(!USER.truck_id)return;
+const sales=await API('/sales?truck_id='+USER.truck_id);
+let h=`<div class="dv"><h2 class="st">📋 Mis Ventas de Hoy</h2><div class="cd"><table><thead><tr><th>Hora</th><th>Producto</th><th>Cant.</th><th>Pago</th><th>Total</th></tr></thead><tbody>`;
+sales.forEach(s=>{const time=new Date(s.sold_at).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+h+=`<tr><td>${time}</td><td>${s.icon} ${s.product_name}</td><td>${s.quantity}</td><td>${fpay(s.payment_method)}</td><td><strong>${fmt(s.total)}</strong></td></tr>`});
+h+=`</tbody></table></div><button class="btn bi" onclick="go('dpanel')">← Volver</button></div>`;
+el('mainC').innerHTML=h;
+}
+
+// ========== CLOSING ==========
+async function doClosing(tid){
+if(!confirm('¿Cerrar el día y devolver cilindros a bodega?'))return;
+try{
+const r=await API('/closing',{method:'POST',body:{truck_id:tid}});
+alert(`📋 CIERRE DEL DÍA\n\nCargados: ${r.totalLoaded}\nVendidos: ${r.totalSold}\nDevueltos: ${r.totalReturned}\n\n💰 Total: ${fmt(r.total)}\n💵 Efectivo: ${fmt(r.cash)}\n💳 Tarjeta: ${fmt(r.card)}\n🏦 Transfer: ${fmt(r.transfer)}\n📝 Crédito: ${fmt(r.credit)}`);
+toast('✅ Día cerrado');go('dpanel');
+}catch(e){toast(e.message,true)}
+}
+
+// ========== PRICES (PRECIOS) ==========
+async function rPrices(){
+const prods=await API('/products');
+let totalMargin=0;
+prods.forEach(p=>{totalMargin+=(p.sale_price||p.price)-(p.purchase_price||0)});
+let h=`<h2 class="st">💲 Gestión de Precios</h2>`;
+h+=`<div class="sg">${sc('📦',prods.length,'Productos Activos')}${sc('💰',fmt(totalMargin),'Margen Total x Unidad',1)}</div>`;
+h+=`<div class="cd"><div class="cd-h"><h3>💲 Precios de Compra y Venta</h3></div>`;
+h+=`<table><thead><tr><th>Producto</th><th>Precio Compra</th><th>Precio Venta</th><th>Margen</th><th>Margen %</th><th>Stock Mín.</th><th>Acción</th></tr></thead><tbody>`;
+prods.forEach(p=>{
+const buy=p.purchase_price||0,sell=p.sale_price||p.price;
+const margin=sell-buy;
+const marginPct=buy>0?((margin/buy)*100).toFixed(1):'--';
+const marginColor=margin>0?'var(--ok)':margin<0?'var(--no)':'var(--t2)';
+h+=`<tr>
+<td>${p.icon} <strong>${p.name}</strong></td>
+<td>${fmt(buy)}</td>
+<td><strong>${fmt(sell)}</strong></td>
+<td style="color:${marginColor};font-weight:700">${fmt(margin)}</td>
+<td style="color:${marginColor}">${marginPct}%</td>
+<td>${p.min_stock}</td>
+<td><button class="btn bp bsm" onclick="editPrice(${p.id})">✏️ Editar</button></td>
+</tr>`;
+});
+h+=`</tbody></table></div>`;
+h+=`<div class="cd" style="padding:14px;background:rgba(245,158,8,.05);border-color:var(--p)"><p style="font-size:13px;color:var(--t2)">💡 <strong>Tip:</strong> Cuando registras una factura de compra, el precio de compra se actualiza automáticamente con el precio de la factura. El precio de venta lo cambias manualmente aquí.</p></div>`;
+el('mainC').innerHTML=h;
+}
+
+async function editPrice(pid){
+const prods=await API('/products');
+const p=prods.find(x=>x.id===pid);
+let h=`<h3>✏️ Editar Precios - ${p.icon} ${p.name}</h3>`;
+h+=`<div class="fg"><label>Precio de Compra (lo que pagas al proveedor)</label><input type="number" id="ep_buy" value="${p.purchase_price||0}" min="0"></div>`;
+h+=`<div class="fg"><label>Precio de Venta (lo que cobra el chofer)</label><input type="number" id="ep_sell" value="${p.sale_price||p.price}" min="0"></div>`;
+h+=`<div id="ep_margin" style="background:var(--bg);border-radius:8px;padding:12px;margin:10px 0;text-align:center"><div style="font-size:13px;color:var(--t2)">Margen por unidad</div><div style="font-size:24px;font-weight:800;color:var(--ok)">${fmt((p.sale_price||p.price)-(p.purchase_price||0))}</div></div>`;
+h+=`<div class="fg"><label>Stock Mínimo (alerta cuando baja de este número)</label><input type="number" id="ep_min" value="${p.min_stock}" min="0"></div>`;
+h+=`<div class="fg"><label>Días promedio de consumo del cliente</label><input type="number" id="ep_avg" value="${p.avg_consumption_days}" min="1"></div>`;
+h+=`<div style="display:flex;gap:8px;margin-top:12px"><button class="btn bp" style="flex:1" onclick="savePrice(${p.id})">✅ Guardar</button><button class="btn bo" onclick="closeModal()">Cancelar</button></div>`;
+showModal(h);
+// Live margin update
+setTimeout(()=>{
+const update=()=>{const b=+(el('ep_buy')?.value||0),s=+(el('ep_sell')?.value||0);const m=el('ep_margin');if(m)m.innerHTML=`<div style="font-size:13px;color:var(--t2)">Margen por unidad</div><div style="font-size:24px;font-weight:800;color:${s-b>=0?'var(--ok)':'var(--no)'}">${fmt(s-b)}</div>`};
+el('ep_buy')?.addEventListener('input',update);el('ep_sell')?.addEventListener('input',update);
+},100);
+}
+
+async function savePrice(pid){
+try{
+await API(`/products/${pid}`,{method:'PUT',body:{
+purchase_price:+el('ep_buy').value,sale_price:+el('ep_sell').value,
+min_stock:+el('ep_min').value,avg_consumption_days:+el('ep_avg').value}});
+closeModal();toast('✅ Precios actualizados');go('prices');
+}catch(e){toast(e.message,true)}
+}
+
+// ========== INVOICES (FACTURAS DE COMPRA) ==========
+async function rInvoices(){
+const invoices=await API('/invoices');
+let totalCompras=invoices.reduce((a,i)=>a+i.total,0);
+let totalItems=invoices.reduce((a,i)=>a+i.items.reduce((b,it)=>b+it.quantity,0),0);
+let h=`<h2 class="st">🧾 Facturas de Compra</h2>`;
+h+=`<div class="sg">${sc('🧾',invoices.length,'Facturas Registradas')}${sc('💰',fmt(totalCompras),'Total Compras',1)}${sc('📦',totalItems,'Cilindros Ingresados')}</div>`;
+h+=`<div class="cd"><div class="cd-h"><h3>🧾 Registro de Facturas</h3><button class="btn bp bsm" onclick="openInvoiceM()">+ Nueva Factura</button></div>`;
+if(invoices.length===0){
+h+=`<p style="color:var(--t2);text-align:center;padding:20px">No hay facturas registradas. Haz click en "+ Nueva Factura" para registrar tu primera compra.</p>`;
+}else{
+h+=`<table><thead><tr><th>Fecha</th><th>N° Factura</th><th>Proveedor</th><th>Productos</th><th>Total</th><th>Registrada por</th></tr></thead><tbody>`;
+invoices.forEach(inv=>{
+const prodList=inv.items.map(it=>`${it.icon} ${it.quantity}x ${it.product_name}`).join(', ');
+h+=`<tr><td>${inv.date}</td><td><strong>#${inv.invoice_number}</strong></td><td>${inv.supplier}</td><td style="font-size:11px">${prodList}</td><td><strong>${fmt(inv.total)}</strong></td><td style="font-size:11px">${inv.registered_by_name||'-'}</td></tr>`;
+});
+h+=`</tbody></table>`;
+}
+h+=`</div>`;
+h+=`<div class="cd" style="padding:14px;background:rgba(16,185,129,.05);border-color:var(--ok)"><p style="font-size:13px;color:var(--t2)">💡 Cuando registras una factura, los cilindros se <strong>suman automáticamente</strong> al stock de bodega y el precio de compra se actualiza.</p></div>`;
+el('mainC').innerHTML=h;
+}
+
+let _invItems=[];
+async function openInvoiceM(){
+const prods=await API('/products');
+_invItems=[{product_id:prods[0].id,quantity:0,unit_price:prods[0].purchase_price||0}];
+window._invoiceProds=prods;
+renderInvoiceModal();
+}
+
+function renderInvoiceModal(){
+const prods=window._invoiceProds;
+let h=`<h3>🧾 Registrar Factura de Compra</h3>`;
+h+=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">`;
+h+=`<div class="fg"><label>N° Factura</label><input type="text" id="inv_num" placeholder="Ej: F-001234"></div>`;
+h+=`<div class="fg"><label>Fecha</label><input type="date" id="inv_date" value="${new Date().toISOString().slice(0,10)}"></div>`;
+h+=`</div>`;
+h+=`<div class="fg"><label>Proveedor</label><input type="text" id="inv_supplier" placeholder="Nombre del proveedor"></div>`;
+h+=`<div style="margin:12px 0 8px;font-size:13px;font-weight:600">📦 Productos comprados:</div>`;
+h+=`<div id="inv_items_list">`;
+_invItems.forEach((item,idx)=>{
+const p=prods.find(x=>x.id===item.product_id);
+h+=`<div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--bg3)">
+<div class="fg" style="margin:0"><label>Producto</label><select onchange="_invItems[${idx}].product_id=+this.value;_invItems[${idx}].unit_price=window._invoiceProds.find(x=>x.id===+this.value)?.purchase_price||0;renderInvoiceModal()" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--bg3);background:var(--bg);color:var(--t);font-size:13px">${prods.map(p=>`<option value="${p.id}" ${p.id===item.product_id?'selected':''}>${p.icon} ${p.name}</option>`).join('')}</select></div>
+<div class="fg" style="margin:0"><label>Cantidad</label><input type="number" value="${item.quantity}" min="0" onchange="_invItems[${idx}].quantity=+this.value;updateInvTotal()" oninput="_invItems[${idx}].quantity=+this.value;updateInvTotal()" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--bg3);background:var(--bg);color:var(--t);font-size:13px"></div>
+<div class="fg" style="margin:0"><label>Precio Unit.</label><input type="number" value="${item.unit_price}" min="0" onchange="_invItems[${idx}].unit_price=+this.value;updateInvTotal()" oninput="_invItems[${idx}].unit_price=+this.value;updateInvTotal()" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--bg3);background:var(--bg);color:var(--t);font-size:13px"></div>
+${_invItems.length>1?`<button class="btn bd bsm" onclick="_invItems.splice(${idx},1);renderInvoiceModal()" style="margin-bottom:2px">✕</button>`:'<div></div>'}
+</div>`;
+});
+h+=`</div>`;
+h+=`<button class="btn bi bsm" onclick="addInvItem()" style="margin-bottom:12px">+ Agregar Producto</button>`;
+h+=`<div class="fg"><label>IVA / Impuesto ($)</label><input type="number" id="inv_tax" value="0" min="0" oninput="updateInvTotal()"></div>`;
+h+=`<div class="fg"><label>Notas (opcional)</label><input type="text" id="inv_notes" placeholder="Observaciones"></div>`;
+// Total
+let subtotal=0;_invItems.forEach(i=>subtotal+=i.quantity*i.unit_price);
+h+=`<div style="background:var(--bg);border-radius:8px;padding:14px;text-align:center;margin:10px 0">
+<div style="font-size:12px;color:var(--t2)">SUBTOTAL</div><div style="font-size:20px;font-weight:700" id="inv_subtotal">${fmt(subtotal)}</div>
+<div style="font-size:12px;color:var(--t2);margin-top:6px">TOTAL FACTURA</div><div style="font-size:28px;font-weight:800;color:var(--p)" id="inv_total">${fmt(subtotal)}</div>
+<div style="font-size:12px;color:var(--ok);margin-top:4px" id="inv_units">${_invItems.reduce((a,i)=>a+i.quantity,0)} cilindros se agregarán a bodega</div>
+</div>`;
+h+=`<div style="display:flex;gap:8px"><button class="btn bs" style="flex:1" onclick="doInvoice()">✅ Registrar Factura</button><button class="btn bo" onclick="closeModal()">Cancelar</button></div>`;
+showModal(h);
+}
+function addInvItem(){const prods=window._invoiceProds;_invItems.push({product_id:prods[0].id,quantity:0,unit_price:prods[0].purchase_price||0});renderInvoiceModal()}
+function updateInvTotal(){
+let sub=0;_invItems.forEach(i=>sub+=i.quantity*i.unit_price);
+const tax=+(el('inv_tax')?.value||0);
+const t=el('inv_subtotal'),tt=el('inv_total'),tu=el('inv_units');
+if(t)t.textContent=fmt(sub);if(tt)tt.textContent=fmt(sub+tax);
+if(tu)tu.textContent=_invItems.reduce((a,i)=>a+i.quantity,0)+' cilindros se agregarán a bodega';
+}
+async function doInvoice(){
+const num=el('inv_num')?.value;const supplier=el('inv_supplier')?.value;
+if(!num||!supplier){toast('Ingresa N° factura y proveedor',true);return}
+const items=_invItems.filter(i=>i.quantity>0);
+if(items.length===0){toast('Agrega al menos un producto con cantidad',true);return}
+try{
+await API('/invoices',{method:'POST',body:{
+invoice_number:num,supplier,date:el('inv_date').value,
+tax:+(el('inv_tax')?.value||0),notes:el('inv_notes')?.value||'',
+items:items.map(i=>({product_id:i.product_id,quantity:i.quantity,unit_price:i.unit_price}))}});
+closeModal();toast('✅ Factura registrada - Stock actualizado');go('invoices');
+}catch(e){toast(e.message,true)}
+}
+
+</script>
+</body>
+</html>
