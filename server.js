@@ -65,6 +65,49 @@ app.post('/api/login', (req, res) => {
   res.json({ token, user: { id: user.id, name: user.name, role, truck_id: user.truck_id } });
 });
 
+// ========== FILTROS DE FECHA ==========
+// Los endpoints de consulta aceptan:
+//   ?from=YYYY-MM-DD&to=YYYY-MM-DD  rango de fechas (inclusivo)
+//   ?date=YYYY-MM-DD                un solo día (compatibilidad)
+//   ?all=1                          sin filtro de fecha
+//   ?tz=<minutos>                   Date.getTimezoneOffset() del navegador, para
+//                                   que el día se corte a medianoche local y no UTC
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function tzMinutes(query) {
+  const n = parseInt(query.tz, 10);
+  return Number.isInteger(n) && Math.abs(n) <= 840 ? n : 0;
+}
+
+// Expresión SQL del día calendario de una columna de timestamp, en la zona del cliente.
+function dayExpr(col, tz) {
+  if (!tz) return `DATE(${col})`;
+  const m = -tz;
+  return `DATE(${col}, '${m > 0 ? '+' : ''}${m} minutes')`;
+}
+
+function localToday(tz) {
+  return new Date(Date.now() - tz * 60000).toISOString().slice(0, 10);
+}
+
+// Resuelve los parámetros de fecha en { from, to, tz, day } donde day(col)
+// construye la expresión SQL del día. from/to en null = sin filtro.
+function dateFilter(query = {}, { fallbackToday = false } = {}) {
+  const tz = tzMinutes(query);
+  const day = col => dayExpr(col, tz);
+  const valid = v => (ISO_DATE.test(v || '') ? v : null);
+
+  if (query.all === '1' || query.all === 'true') return { from: null, to: null, tz, day };
+
+  let from = valid(query.from) || valid(query.date);
+  let to = valid(query.to) || valid(query.date);
+  if (!from && !to && fallbackToday) from = to = localToday(tz);
+  from = from || to;
+  to = to || from;
+  if (from && to && from > to) [from, to] = [to, from];
+  return { from: from || null, to: to || null, tz, day };
+}
+
 // ========== PRODUCTS ==========
 app.get('/api/products', auth, (req, res) => {
   res.json(db.prepare('SELECT * FROM products WHERE active = 1').all());
@@ -79,13 +122,20 @@ app.put('/api/products/:id', auth, requireRole('administrative'), (req, res) => 
 
 // ========== PURCHASE INVOICES (FACTURAS DE COMPRA) ==========
 app.get('/api/invoices', auth, (req, res) => {
+  const f = dateFilter(req.query);
+  const params = [];
+  // pi.date ya es 'YYYY-MM-DD', se compara directo (sin ajuste de zona horaria)
+  let where = '';
+  if (f.from) { where = 'AND pi.date BETWEEN ? AND ?'; params.push(f.from, f.to); }
+
   const invoices = db.prepare(`
     SELECT pi.*, u.name as registered_by_name, w.name as warehouse_name
     FROM purchase_invoices pi
     LEFT JOIN users u ON u.id = pi.registered_by
     LEFT JOIN warehouses w ON w.id = pi.warehouse_id
-    ORDER BY pi.created_at DESC
-  `).all();
+    WHERE 1=1 ${where}
+    ORDER BY pi.date DESC, pi.created_at DESC
+  `).all(...params);
   // Get items for each invoice
   invoices.forEach(inv => {
     inv.items = db.prepare(`
@@ -194,15 +244,19 @@ app.post('/api/warehouse/stock/add', auth, (req, res) => {
 
 app.get('/api/warehouse/movements', auth, (req, res) => {
   const warehouseId = req.query.warehouse_id || 1;
-  const date = req.query.date || new Date().toISOString().slice(0, 10);
+  const f = dateFilter(req.query, { fallbackToday: true });
+  const params = [warehouseId];
+  let where = '';
+  if (f.from) { where = `AND ${f.day('wm.created_at')} BETWEEN ? AND ?`; params.push(f.from, f.to); }
+
   const movements = db.prepare(`
     SELECT wm.*, p.name as product_name, p.icon, u.name as user_name
     FROM warehouse_movements wm
     JOIN products p ON p.id = wm.product_id
     LEFT JOIN users u ON u.id = wm.user_id
-    WHERE wm.warehouse_id = ? AND DATE(wm.created_at) = ?
+    WHERE wm.warehouse_id = ? ${where}
     ORDER BY wm.created_at DESC
-  `).all(warehouseId, date);
+  `).all(...params);
   res.json(movements);
 });
 
@@ -332,8 +386,7 @@ app.post('/api/sales', auth, (req, res) => {
 });
 
 app.get('/api/sales', auth, (req, res) => {
-  const date = req.query.date || new Date().toISOString().slice(0, 10);
-  const truckId = req.query.truck_id;
+  const f = dateFilter(req.query, { fallbackToday: true });
   let query = `
     SELECT s.*, p.name as product_name, p.icon, p.code, t.name as truck_name, u.name as user_name, c.name as customer_name
     FROM sales s
@@ -341,10 +394,12 @@ app.get('/api/sales', auth, (req, res) => {
     JOIN trucks t ON t.id = s.truck_id
     JOIN users u ON u.id = s.user_id
     LEFT JOIN customers c ON c.id = s.customer_id
-    WHERE DATE(s.sold_at) = ?
+    WHERE 1=1
   `;
-  const params = [date];
-  if (truckId) { query += ' AND s.truck_id = ?'; params.push(truckId); }
+  const params = [];
+  if (f.from) { query += ` AND ${f.day('s.sold_at')} BETWEEN ? AND ?`; params.push(f.from, f.to); }
+  if (req.query.truck_id) { query += ' AND s.truck_id = ?'; params.push(req.query.truck_id); }
+  if (req.query.payment_method) { query += ' AND s.payment_method = ?'; params.push(req.query.payment_method); }
   query += ' ORDER BY s.sold_at DESC';
   res.json(db.prepare(query).all(...params));
 });
@@ -416,8 +471,11 @@ app.put('/api/customers/:id', auth, (req, res) => {
 // ========== CREDITS ==========
 app.get('/api/credits', auth, (req, res) => {
   const status = req.query.status; // optional filter: pendiente, pagado, all
+  const f = dateFilter(req.query);
+  const params = [];
   let where = '';
-  if (status && status !== 'all') where = `AND cr.status = '${status}'`;
+  if (status && status !== 'all') { where += ' AND cr.status = ?'; params.push(status); }
+  if (f.from) { where += ` AND ${f.day('cr.created_at')} BETWEEN ? AND ?`; params.push(f.from, f.to); }
 
   const credits = db.prepare(`
     SELECT cr.*, c.name as customer_name, c.phone as customer_phone, p.name as product_name, p.icon as product_icon,
@@ -432,7 +490,7 @@ app.get('/api/credits', auth, (req, res) => {
     LEFT JOIN users cu ON cu.id = cr.collected_by
     WHERE 1=1 ${where}
     ORDER BY CASE cr.status WHEN 'pendiente' THEN 0 ELSE 1 END, cr.created_at DESC
-  `).all();
+  `).all(...params);
   res.json(credits);
 });
 
@@ -667,7 +725,10 @@ app.post('/api/closing', auth, (req, res) => {
 
 // ========== REPORTS ==========
 app.get('/api/reports/daily', auth, (req, res) => {
-  const date = req.query.date || new Date().toISOString().slice(0, 10);
+  const f = dateFilter(req.query, { fallbackToday: true });
+  // Fragmentos reutilizables: sin rango el reporte cubre todo el historial.
+  const range = alias => (f.from ? `${f.day(alias)} BETWEEN ? AND ?` : '1=1');
+  const p = f.from ? [f.from, f.to] : [];
 
   const summary = db.prepare(`
     SELECT
@@ -681,8 +742,8 @@ app.get('/api/reports/daily', auth, (req, res) => {
       COALESCE(SUM(CASE WHEN payment_method='cupon' THEN total ELSE 0 END), 0) as coupon,
       COALESCE(SUM(CASE WHEN payment_method='beneficio' THEN total ELSE 0 END), 0) as benefit,
       COALESCE(SUM(discount), 0) as total_discounts
-    FROM sales WHERE DATE(sold_at) = ?
-  `).get(date);
+    FROM sales WHERE ${range('sold_at')}
+  `).get(...p);
 
   const byTruck = db.prepare(`
     SELECT t.name as truck_name, u.name as driver_name,
@@ -692,33 +753,46 @@ app.get('/api/reports/daily', auth, (req, res) => {
       COALESCE(SUM(CASE WHEN s.payment_method='transferencia' THEN s.total ELSE 0 END), 0) as transfer
     FROM trucks t
     LEFT JOIN users u ON u.truck_id = t.id AND u.role = 'driver'
-    LEFT JOIN sales s ON s.truck_id = t.id AND DATE(s.sold_at) = ?
+    LEFT JOIN sales s ON s.truck_id = t.id AND ${range('s.sold_at')}
     GROUP BY t.id ORDER BY amount DESC
-  `).all(date);
+  `).all(...p);
 
   const byProduct = db.prepare(`
     SELECT p.name, p.icon, COALESCE(SUM(s.quantity), 0) as sold, COALESCE(SUM(s.total), 0) as amount
     FROM products p
-    LEFT JOIN sales s ON s.product_id = p.id AND DATE(s.sold_at) = ?
+    LEFT JOIN sales s ON s.product_id = p.id AND ${range('s.sold_at')}
     GROUP BY p.id ORDER BY amount DESC
-  `).all(date);
+  `).all(...p);
 
   const byLocation = db.prepare(`
     SELECT location, COUNT(*) as count, SUM(quantity) as units, SUM(total) as amount
-    FROM sales WHERE DATE(sold_at) = ? AND location IS NOT NULL
+    FROM sales WHERE ${range('sold_at')} AND location IS NOT NULL AND TRIM(location) != ''
     GROUP BY location ORDER BY amount DESC
-  `).all(date);
+  `).all(...p);
 
-  res.json({ date, summary, byTruck, byProduct, byLocation });
+  // Desglose día por día: es lo que hace útil un reporte de varios días.
+  const byDay = db.prepare(`
+    SELECT ${f.day('sold_at')} as day,
+      COUNT(*) as sales, COALESCE(SUM(quantity), 0) as units, COALESCE(SUM(total), 0) as amount,
+      COALESCE(SUM(CASE WHEN payment_method='efectivo' THEN total ELSE 0 END), 0) as cash,
+      COALESCE(SUM(CASE WHEN payment_method='credito' THEN total ELSE 0 END), 0) as credit
+    FROM sales WHERE ${range('sold_at')}
+    GROUP BY day ORDER BY day DESC
+  `).all(...p);
+
+  res.json({ date: f.from, from: f.from, to: f.to, days: byDay.length, summary, byTruck, byProduct, byLocation, byDay });
 });
 
 // ========== DASHBOARD STATS ==========
 app.get('/api/dashboard', auth, (req, res) => {
   const today = new Date().toISOString().slice(0, 10);
+  // Las ventas se cortan al día local del usuario; truck_stock se indexa por la
+  // fecha UTC con la que se grabó la carga, así que ese sigue usando `today`.
+  const f = dateFilter(req.query, { fallbackToday: true });
 
   const warehouseStock = db.prepare('SELECT SUM(quantity) as total FROM warehouse_stock WHERE warehouse_id = 1').get();
   const truckStock = db.prepare('SELECT COALESCE(SUM(loaded - sold), 0) as total FROM truck_stock WHERE date = ?').get(today);
-  const todaySales = db.prepare('SELECT COALESCE(SUM(total), 0) as amount, COALESCE(SUM(quantity), 0) as units FROM sales WHERE DATE(sold_at) = ?').get(today);
+  const todaySales = db.prepare(`SELECT COALESCE(SUM(total), 0) as amount, COALESCE(SUM(quantity), 0) as units FROM sales WHERE ${f.day('sold_at')} = ?`).get(f.from);
   const urgentCustomers = db.prepare('SELECT COUNT(*) as c FROM customers WHERE active = 1 AND last_purchase_date IS NOT NULL').get();
 
   res.json({

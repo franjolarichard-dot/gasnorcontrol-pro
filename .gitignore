@@ -1,0 +1,7 @@
+node_modules/
+package-lock.json
+uploads/
+gascontrol.db
+gascontrol.db-shm
+gascontrol.db-wal
+.env

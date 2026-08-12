@@ -41,7 +41,8 @@ a{color:var(--info);text-decoration:none}
 .ni:hover{background:var(--bg3);color:var(--t)}
 .ni.ac{background:rgba(245,158,8,.1);color:var(--p);border-left-color:var(--p)}
 .ns{padding:8px 16px 4px;font-size:10px;text-transform:uppercase;color:var(--t2);letter-spacing:1px;margin-top:8px}
-.main{flex:1;margin-left:230px;padding:20px}
+/* min-width:0 evita que un contenido ancho estire el flex item y desborde la página */
+.main{flex:1;min-width:0;margin-left:230px;padding:20px}
 
 /* Mobile */
 .mh{display:none;background:var(--bg2);padding:10px 14px;position:fixed;top:0;left:0;right:0;z-index:99;border-bottom:1px solid var(--bg3);justify-content:space-between;align-items:center}
@@ -59,7 +60,8 @@ table{font-size:11px}th,td{padding:6px 4px}
 .sc{background:var(--bg2);border-radius:var(--r);padding:16px;border:1px solid var(--bg3)}
 .sc .ico{font-size:26px;margin-bottom:4px}.sc .val{font-size:24px;font-weight:800}.sc .lbl{color:var(--t2);font-size:12px;margin-top:2px}
 .sc.hl{border-color:var(--p);background:linear-gradient(135deg,rgba(245,158,8,.1),var(--bg2))}
-.cd{background:var(--bg2);border-radius:var(--r);padding:18px;border:1px solid var(--bg3);margin-bottom:14px}
+/* overflow-x: las tablas anchas scrollean dentro de la tarjeta en vez de empujar la página */
+.cd{background:var(--bg2);border-radius:var(--r);padding:18px;border:1px solid var(--bg3);margin-bottom:14px;overflow-x:auto}
 .cd-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px}
 .st{font-size:18px;font-weight:700;margin-bottom:16px}
 table{width:100%;border-collapse:collapse}
@@ -103,6 +105,22 @@ tr:hover td{background:rgba(51,65,85,.2)}
 .ri{background:var(--bg);border-radius:8px;padding:14px;text-align:center}
 .ri .rv{font-size:20px;font-weight:800}.ri .rl{font-size:11px;color:var(--t2);margin-top:3px}
 
+/* Filtro de fechas */
+.rb{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px}
+.rb-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:6px 11px;border-radius:16px;border:1px solid var(--bg3);background:var(--bg);color:var(--t2);font-size:12px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.chip:hover{border-color:var(--p);color:var(--t)}
+.chip.on{background:var(--p);border-color:var(--p);color:#000;font-weight:700}
+.rb-dates{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rb-dates input[type=date]{padding:6px 8px;border-radius:8px;border:1px solid var(--bg3);background:var(--bg);color:var(--t);font-size:12px;outline:none}
+.rb-dates input[type=date]:focus{border-color:var(--p)}
+.rb-dates label{font-size:11px;color:var(--t2)}
+.nav-day{background:var(--bg);border:1px solid var(--bg3);color:var(--t);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px}
+.nav-day:hover{border-color:var(--p)}
+.rlbl{font-size:14px;color:var(--t2);font-weight:400}
+.empty{color:var(--t2);text-align:center;padding:22px;font-size:13px}
+@media(max-width:768px){.rb{flex-direction:column;align-items:stretch}.rb-dates{justify-content:space-between}.rb-dates input[type=date]{flex:1;min-width:0}}
+
 /* Loading */
 .spinner{width:40px;height:40px;border:4px solid var(--bg3);border-top-color:var(--p);border-radius:50%;animation:spin .8s linear infinite;margin:40px auto}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -113,7 +131,7 @@ tr:hover td{background:rgba(51,65,85,.2)}
 .toast.tok{background:var(--ok);color:#fff}.toast.tno{background:var(--no);color:#fff}
 .fade{animation:fadeIn .3s}
 @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-@media print{.side,.mh,.btn,.toast{display:none!important}.main{margin-left:0}body{background:#fff;color:#000}.cd,.sc{border:1px solid #ccc;background:#fff}}
+@media print{.side,.mh,.btn,.toast,.rb,.nav-day{display:none!important}.main{margin-left:0}body{background:#fff;color:#000}.cd,.sc{border:1px solid #ccc;background:#fff}}
 </style>
 </head>
 <body>
@@ -166,6 +184,79 @@ const ROLE_LEVEL={owner:4,manager:3,administrative:2,driver:1,admin:4};
 function isAdmin(){return USER&&ROLE_LEVEL[USER.role]>=2}
 function isManager(){return USER&&ROLE_LEVEL[USER.role]>=3}
 function isOwner(){return USER&&ROLE_LEVEL[USER.role]>=4}
+
+// ========== FILTRO DE FECHAS ==========
+// Todas las fechas se calculan en hora local (la del celular/PC del usuario) y se
+// mandan al servidor junto con el offset de zona horaria, así "Hoy" es realmente hoy.
+const isoOf=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const todayISO=()=>isoOf(new Date());
+const shiftDays=(iso,n)=>{const[y,m,d]=iso.split('-').map(Number);return isoOf(new Date(y,m-1,d+n))};
+const monthEdge=(off,end)=>{const t=new Date();return isoOf(end?new Date(t.getFullYear(),t.getMonth()+off+1,0):new Date(t.getFullYear(),t.getMonth()+off,1))};
+const dmy=d=>d?d.split('-').reverse().join('/'):'';
+// SQLite guarda los timestamps en UTC ('YYYY-MM-DD HH:MM:SS'). Sin la Z el navegador
+// los leería como hora local y mostraría un día distinto al que filtra el servidor.
+const dtOf=s=>new Date(String(s).replace(' ','T')+(/[Zz]|[+-]\d\d:?\d\d$/.test(String(s))?'':'Z'));
+const hhmm=s=>dtOf(s).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+const ddmm=s=>dtOf(s).toLocaleDateString('es-CL',{day:'2-digit',month:'2-digit'});
+const fechaOf=s=>s?dmy(isoOf(dtOf(s))):'-';
+
+const RANGE_PRESETS=[
+{id:'hoy',l:'Hoy',r:()=>[todayISO(),todayISO()]},
+{id:'ayer',l:'Ayer',r:()=>[shiftDays(todayISO(),-1),shiftDays(todayISO(),-1)]},
+{id:'7d',l:'7 días',r:()=>[shiftDays(todayISO(),-6),todayISO()]},
+{id:'30d',l:'30 días',r:()=>[shiftDays(todayISO(),-29),todayISO()]},
+{id:'mes',l:'Este mes',r:()=>[monthEdge(0),todayISO()]},
+{id:'mespas',l:'Mes pasado',r:()=>[monthEdge(-1),monthEdge(-1,true)]},
+{id:'todo',l:'Todo',r:()=>[null,null]},
+];
+// touched = el usuario ya eligió un rango, así que manda sobre el default de cada vista.
+let RANGE={preset:'hoy',from:todayISO(),to:todayISO(),touched:false};
+
+function applyPreset(id){const p=RANGE_PRESETS.find(x=>x.id===id);if(!p)return;const[f,t]=p.r();RANGE.preset=id;RANGE.from=f;RANGE.to=t}
+function useRange(def){if(!RANGE.touched)applyPreset(def)}
+function setPreset(id){applyPreset(id);RANGE.touched=true;go(currentView)}
+function applyCustom(){
+let f=el('rb_from')?.value,t=el('rb_to')?.value;
+if(!f&&!t){toast('Elegí al menos una fecha',true);return}
+f=f||t;t=t||f;if(f>t){const x=f;f=t;t=x}
+RANGE={preset:'custom',from:f,to:t,touched:true};go(currentView);
+}
+// Corre el rango completo hacia atrás/adelante (1 día si es un día, 7 si es una semana...)
+function shiftRange(dir){
+if(!RANGE.from){toast('Elegí un rango primero',true);return}
+const span=Math.round((new Date(RANGE.to)-new Date(RANGE.from))/864e5)+1;
+RANGE={preset:'custom',from:shiftDays(RANGE.from,dir*span),to:shiftDays(RANGE.to,dir*span),touched:true};
+go(currentView);
+}
+function rangeQS(extra){
+const p=new URLSearchParams();
+if(RANGE.from){p.set('from',RANGE.from);p.set('to',RANGE.to)}else p.set('all','1');
+p.set('tz',new Date().getTimezoneOffset());
+if(extra)Object.entries(extra).forEach(([k,v])=>{if(v!=null&&v!=='')p.set(k,v)});
+return'?'+p.toString();
+}
+function rangeLabel(){
+if(!RANGE.from)return'Todo el historial';
+if(RANGE.from===RANGE.to){
+if(RANGE.from===todayISO())return'Hoy, '+dmy(RANGE.from);
+if(RANGE.from===shiftDays(todayISO(),-1))return'Ayer, '+dmy(RANGE.from);
+return dmy(RANGE.from);
+}
+return dmy(RANGE.from)+' → '+dmy(RANGE.to);
+}
+const isMultiDay=()=>!RANGE.from||RANGE.from!==RANGE.to;
+function rangeBar(){
+const chips=RANGE_PRESETS.map(p=>`<button class="chip${RANGE.preset===p.id?' on':''}" onclick="setPreset('${p.id}')">${p.l}</button>`).join('');
+return`<div class="cd rb">
+<div class="rb-chips">${chips}${RANGE.preset==='custom'?`<span class="chip on">📅 ${rangeLabel()}</span>`:''}</div>
+<div class="rb-dates">
+<button class="nav-day" onclick="shiftRange(-1)" title="Período anterior">◀</button>
+<label>Desde</label><input type="date" id="rb_from" value="${RANGE.from||''}">
+<label>Hasta</label><input type="date" id="rb_to" value="${RANGE.to||''}">
+<button class="btn bp bsm" onclick="applyCustom()">Aplicar</button>
+<button class="nav-day" onclick="shiftRange(1)" title="Período siguiente">▶</button>
+</div></div>`;
+}
 
 function toast(m,err){let t=el('toast');t.textContent=m;t.className='toast show '+(err?'tno':'tok');setTimeout(()=>t.className='toast',3e3)}
 function toggleSB(){el('sb').classList.toggle('open');el('ov').classList.toggle('show')}
@@ -246,7 +337,8 @@ function sc(ico,val,lbl,hl){return`<div class="sc${hl?' hl':''}"><div class="ico
 
 // ========== DASHBOARD ==========
 async function rDash(){
-const [stats,trucks,sales]=await Promise.all([API('/dashboard'),API('/trucks'),API('/sales?date='+new Date().toISOString().slice(0,10))]);
+const tz='tz='+new Date().getTimezoneOffset();
+const [stats,trucks,sales]=await Promise.all([API('/dashboard?'+tz),API('/trucks'),API(`/sales?date=${todayISO()}&${tz}`)]);
 let h=`<h2 class="st fade">📊 Dashboard General</h2><div class="sg fade">`;
 h+=sc('🏭',stats.warehouseStock,'Cilindros en Bodega',1);
 h+=sc('🚛',stats.truckStock,'En Camionetas');
@@ -261,7 +353,7 @@ h+=`<tr><td><strong>${t.name}</strong></td><td>${t.driver_name||'-'}</td><td>${t
 h+=`</tbody></table></div>`;
 h+=`<div class="cd fade"><div class="cd-h"><h3>📈 Ventas Recientes</h3></div><table><thead><tr><th>Hora</th><th>Cam.</th><th>Producto</th><th>Pago</th><th>Total</th></tr></thead><tbody>`;
 sales.slice(0,10).forEach(s=>{
-const time=new Date(s.sold_at).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
+const time=hhmm(s.sold_at);
 h+=`<tr><td>${time}</td><td>${s.truck_name}</td><td>${s.icon} ${s.product_name}</td><td>${fpay(s.payment_method)}</td><td><strong>${fmt(s.total)}</strong></td></tr>`;
 });
 h+=`</tbody></table></div>`;
@@ -270,7 +362,8 @@ el('mainC').innerHTML=h;
 
 // ========== WAREHOUSE ==========
 async function rWH(){
-const [stock,movements]=await Promise.all([API('/warehouse/stock'),API('/warehouse/movements')]);
+useRange('hoy');
+const [stock,movements]=await Promise.all([API('/warehouse/stock'),API('/warehouse/movements'+rangeQS())]);
 let total=stock.reduce((a,s)=>a+s.quantity,0);
 let low=stock.filter(s=>s.quantity<s.min_stock).length;
 let h=`<h2 class="st">🏭 Gestión de Bodega</h2><div class="sg">${sc('📦',total,'Stock Total',1)}${sc('🔴',low,'Stock Bajo')}</div>`;
@@ -281,12 +374,20 @@ let st=s.quantity<=0?'<span class="bdg bdg-no">AGOTADO</span>':s.quantity<s.min_
 h+=`<tr><td>${s.icon} ${s.name}</td><td><strong>${s.quantity}</strong></td><td>${s.min_stock}</td><td>${st}</td><td>${fmt(s.price)}</td><td><button class="btn bi bsm" onclick="quickStock(${s.product_id})">+50</button></td></tr>`;
 });
 h+=`</tbody></table></div>`;
-h+=`<div class="cd"><h3 style="margin-bottom:12px">📋 Movimientos de Hoy</h3><table><thead><tr><th>Hora</th><th>Tipo</th><th>Producto</th><th>Cant.</th><th>Detalle</th></tr></thead><tbody>`;
+const multi=isMultiDay();
+h+=`<h3 class="st" style="font-size:15px;margin:18px 0 10px">📋 Movimientos <span class="rlbl">— ${rangeLabel()}</span></h3>`;
+h+=rangeBar();
+h+=`<div class="cd">`;
+if(!movements.length)h+=`<p class="empty">Sin movimientos en este período.</p>`;
+else{
+h+=`<table><thead><tr>${multi?'<th>Fecha</th>':''}<th>Hora</th><th>Tipo</th><th>Producto</th><th>Cant.</th><th>Detalle</th></tr></thead><tbody>`;
 movements.forEach(m=>{
-const time=new Date(m.created_at).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
-h+=`<tr><td>${time}</td><td>${m.type==='ingreso'?'<span class="bdg bdg-ok">📥 Ingreso</span>':'<span class="bdg bdg-i">📤 Salida</span>'}</td><td>${m.icon} ${m.product_name}</td><td>${m.quantity}</td><td>${m.detail}</td></tr>`;
+const time=hhmm(m.created_at);
+h+=`<tr>${multi?`<td>${ddmm(m.created_at)}</td>`:''}<td>${time}</td><td>${m.type==='ingreso'?'<span class="bdg bdg-ok">📥 Ingreso</span>':'<span class="bdg bdg-i">📤 Salida</span>'}</td><td>${m.icon} ${m.product_name}</td><td>${m.quantity}</td><td>${m.detail}</td></tr>`;
 });
-h+=`</tbody></table></div>`;
+h+=`</tbody></table>`;
+}
+h+=`</div>`;
 el('mainC').innerHTML=h;
 }
 async function quickStock(pid){await API('/warehouse/stock/add',{method:'POST',body:{product_id:pid,quantity:50,detail:'Ingreso rápido'}});toast('+50 unidades');go('warehouse')}
@@ -420,21 +521,31 @@ closeModal();toast(`✅ ${result.added} nuevos, ${result.updated} actualizados`)
 
 // ========== SALES ==========
 async function rSales(){
-const sales=await API('/sales');
+useRange('hoy');
+const sales=await API('/sales'+rangeQS());
 let tAmt=0,tUni=0;sales.forEach(s=>{tAmt+=s.total;tUni+=s.quantity});
-let h=`<h2 class="st">💰 Ventas del Día</h2><div class="sg">${sc('💵',fmt(tAmt),'Total',1)}${sc('📦',tUni,'Unidades')}</div>`;
-h+=`<div class="cd"><h3 style="margin-bottom:12px">📋 Detalle</h3><table><thead><tr><th>Hora</th><th>Cam.</th><th>Producto</th><th>Cant.</th><th>Pago</th><th>Total</th></tr></thead><tbody>`;
-sales.forEach(s=>{const time=new Date(s.sold_at).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
-h+=`<tr><td>${time}</td><td>${s.truck_name}</td><td>${s.icon} ${s.product_name}</td><td>${s.quantity}</td><td>${fpay(s.payment_method)}</td><td><strong>${fmt(s.total)}</strong></td></tr>`});
-h+=`</tbody></table></div>`;el('mainC').innerHTML=h;
+const multi=isMultiDay();
+let h=`<h2 class="st">💰 Ventas <span class="rlbl">— ${rangeLabel()}</span></h2>`;
+h+=rangeBar();
+h+=`<div class="sg">${sc('💵',fmt(tAmt),'Total',1)}${sc('📦',tUni,'Unidades')}${sc('🧾',sales.length,'Ventas')}</div>`;
+h+=`<div class="cd"><h3 style="margin-bottom:12px">📋 Detalle</h3>`;
+if(!sales.length)h+=`<p class="empty">Sin ventas en este período.</p>`;
+else{
+h+=`<table><thead><tr>${multi?'<th>Fecha</th>':''}<th>Hora</th><th>Cam.</th><th>Producto</th><th>Cant.</th><th>Pago</th><th>Total</th></tr></thead><tbody>`;
+sales.forEach(s=>{const time=hhmm(s.sold_at);
+h+=`<tr>${multi?`<td>${ddmm(s.sold_at)}</td>`:''}<td>${time}</td><td>${s.truck_name}</td><td>${s.icon} ${s.product_name}</td><td>${s.quantity}</td><td>${fpay(s.payment_method)}</td><td><strong>${fmt(s.total)}</strong></td></tr>`});
+h+=`</tbody></table>`;
+}
+h+=`</div>`;el('mainC').innerHTML=h;
 }
 
 // ========== CREDITS ==========
 async function rCredits(){
-const credits=await API('/credits');
+useRange('todo');
+const credits=await API('/credits'+rangeQS());
 let pend=credits.filter(c=>c.status==='pendiente'),paid=credits.filter(c=>c.status==='pagado');
 let debt=pend.reduce((a,c)=>a+c.amount,0),collected=paid.reduce((a,c)=>a+c.amount,0);
-let h=`<h2 class="st">👥 Créditos y Cobros</h2><div class="sg">${sc('📋',pend.length,'Pendientes')}${sc('💰',fmt(debt),'Deuda Total',1)}${sc('✅',paid.length,'Cobrados')}${sc('💵',fmt(collected),'Recaudado')}</div>`;
+let h=`<h2 class="st">👥 Créditos y Cobros <span class="rlbl">— ${rangeLabel()}</span></h2>`+rangeBar()+`<div class="sg">${sc('📋',pend.length,'Pendientes')}${sc('💰',fmt(debt),'Deuda Total',1)}${sc('✅',paid.length,'Cobrados')}${sc('💵',fmt(collected),'Recaudado')}</div>`;
 // Filter tabs
 h+=`<div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
 <button class="btn bp bsm _cfilt" onclick="filterCredits('all',this)" style="opacity:.6">Todos (${credits.length})</button>
@@ -455,7 +566,7 @@ if(isAdmin())act+=` <button class="btn bd bsm" onclick="cancelCredit(${c.id})" t
 }
 if(c.status==='pagado')act=`<button class="btn bo bsm" onclick="creditHistory(${c.id})" title="Ver historial">📜</button>`;
 const prodInfo=c.product_icon?`${c.product_icon} ${c.product_name||''}`:'';
-h+=`<tr data-cstatus="${c.status}"><td>${c.sale_date?.slice(0,10)||c.created_at?.slice(0,10)||'-'}</td><td><strong>${c.customer_name||'Sin cliente'}</strong><br><small style="color:var(--t2)">${c.customer_phone||''}</small></td><td>${prodInfo}</td><td><strong>${c.amount>0?fmt(c.amount):'Donación'}</strong></td><td style="font-size:11px">${c.issued_by_name||'-'}<br><small style="color:var(--t2)">${c.truck_name||''}</small></td><td>${bdg}</td><td style="font-size:11px">${c.collected_by_name||'-'}${c.paid_at?'<br><small style="color:var(--t2)">'+c.paid_at.slice(0,10)+'</small>':''}</td><td>${act}</td></tr>`});
+h+=`<tr data-cstatus="${c.status}"><td>${fechaOf(c.sale_date||c.created_at)}</td><td><strong>${c.customer_name||'Sin cliente'}</strong><br><small style="color:var(--t2)">${c.customer_phone||''}</small></td><td>${prodInfo}</td><td><strong>${c.amount>0?fmt(c.amount):'Donación'}</strong></td><td style="font-size:11px">${c.issued_by_name||'-'}<br><small style="color:var(--t2)">${c.truck_name||''}</small></td><td>${bdg}</td><td style="font-size:11px">${c.collected_by_name||'-'}${c.paid_at?'<br><small style="color:var(--t2)">'+fechaOf(c.paid_at)+'</small>':''}</td><td>${act}</td></tr>`});
 h+=`</tbody></table></div>`;
 el('mainC').innerHTML=h;
 }
@@ -492,7 +603,7 @@ if(hist.length===0)h+=`<p style="color:var(--t2)">Sin historial registrado.</p>`
 else{
 h+=`<table><thead><tr><th>Fecha</th><th>Acción</th><th>Realizado por</th><th>Detalle</th></tr></thead><tbody>`;
 hist.forEach(e=>{
-h+=`<tr><td>${e.created_at?.slice(0,16).replace('T',' ')||'-'}</td><td>${e.action==='cobro'?'✅ Cobro':'✕ Anulación'}</td><td>${e.performed_by_name||'-'}</td><td style="font-size:12px">${e.detail||'-'}</td></tr>`;
+h+=`<tr><td>${e.created_at?fechaOf(e.created_at)+' '+hhmm(e.created_at):'-'}</td><td>${e.action==='cobro'?'✅ Cobro':'✕ Anulación'}</td><td>${e.performed_by_name||'-'}</td><td style="font-size:12px">${e.detail||'-'}</td></tr>`;
 });
 h+=`</tbody></table>`;
 }
@@ -503,17 +614,19 @@ showModal(h);
 
 // ========== DRIVER CREDITS (mis créditos) ==========
 async function rDCredits(){
-const credits=await API('/credits');
+useRange('todo');
+const credits=await API('/credits'+rangeQS());
 // Show only credits issued by this driver
 const mine=credits.filter(c=>c.issued_by===USER.id||(!c.issued_by));
 let pend=mine.filter(c=>c.status==='pendiente');
-let h=`<div class="dv"><h2 class="st">👥 Mis Créditos Otorgados</h2>`;
+let h=`<div class="dv"><h2 class="st">👥 Mis Créditos Otorgados <span class="rlbl">— ${rangeLabel()}</span></h2>`;
+h+=rangeBar();
 h+=`<div class="sg">${sc('📋',pend.length,'Pendientes')}${sc('💰',fmt(pend.reduce((a,c)=>a+c.amount,0)),'Por Cobrar',1)}</div>`;
-h+=`<div class="cd"><table><thead><tr><th>Fecha</th><th>Cliente</th><th>Monto</th><th>Estado</th><th>Acción</th></tr></thead><tbody>`;
+h+=`<div class="cd">${mine.length?'':'<p class="empty">Sin créditos en este período.</p>'}<table><thead><tr><th>Fecha</th><th>Cliente</th><th>Monto</th><th>Estado</th><th>Acción</th></tr></thead><tbody>`;
 mine.forEach(c=>{
 const bdg=c.status==='pendiente'?'<span class="bdg bdg-w">⏳</span>':c.status==='pagado'?'<span class="bdg bdg-ok">✅</span>':'<span class="bdg bdg-no">✕</span>';
 const act=c.status==='pendiente'?`<button class="btn bs bsm" onclick="payCredit(${c.id})">💵</button>`:'';
-h+=`<tr><td>${c.created_at?.slice(0,10)||'-'}</td><td>${c.customer_name||'-'}</td><td><strong>${fmt(c.amount)}</strong></td><td>${bdg}</td><td>${act}</td></tr>`;
+h+=`<tr><td>${fechaOf(c.created_at)}</td><td>${c.customer_name||'-'}</td><td><strong>${fmt(c.amount)}</strong></td><td>${bdg}</td><td>${act}</td></tr>`;
 });
 h+=`</tbody></table></div>`;
 h+=`<button class="btn bi" onclick="go('dpanel')">← Volver</button></div>`;
@@ -583,15 +696,25 @@ try{await API(`/users/${id}`,{method:'PUT',body:{active}});toast(active?'✅ Act
 
 // ========== REPORTS ==========
 async function rReports(){
-let h=`<h2 class="st">📋 Reportes</h2><button class="btn bp" style="font-size:17px;padding:14px 30px;margin-bottom:18px" onclick="genReport()">📊 GENERAR REPORTE CON UN CLICK</button><div id="repC"></div>`;
+useRange('hoy');
+let h=`<h2 class="st">📋 Reportes <span class="rlbl">— ${rangeLabel()}</span></h2>`;
+h+=rangeBar();
+h+=`<button class="btn bp" style="font-size:17px;padding:14px 30px;margin-bottom:18px" onclick="genReport()">📊 GENERAR REPORTE CON UN CLICK</button><div id="repC"><div class="spinner"></div></div>`;
 el('mainC').innerHTML=h;
+await genReport();
 }
 async function genReport(){
-const r=await API('/reports/daily');const s=r.summary;
-let h=`<div class="cd"><h3 style="margin-bottom:12px">📊 Resumen - ${r.date}</h3><div class="rg">`;
+const r=await API('/reports/daily'+rangeQS());const s=r.summary;
+let h=`<div class="cd"><h3 style="margin-bottom:12px">📊 Resumen — ${rangeLabel()}</h3><div class="rg">`;
 [{v:fmt(s.total_amount),l:'Total',c:'var(--p)'},{v:s.total_units,l:'Unidades'},{v:fmt(s.cash),l:'💵 Efectivo',c:'var(--ok)'},{v:fmt(s.card),l:'💳 Tarjeta',c:'var(--info)'},{v:fmt(s.transfer),l:'🏦 Transfer.',c:'var(--pur)'},{v:fmt(s.credit),l:'📝 Crédito'}].forEach(x=>{
 h+=`<div class="ri"><div class="rv" style="color:${x.c||'var(--t)'}">${x.v}</div><div class="rl">${x.l}</div></div>`});
 h+=`</div></div>`;
+// Día por día: solo aporta cuando el rango cubre más de una jornada
+if((r.byDay||[]).length>1){
+h+=`<div class="cd"><h3 style="margin-bottom:12px">📅 Día por Día (${r.days} días con ventas)</h3><table><thead><tr><th>Fecha</th><th>Ventas</th><th>Unidades</th><th>Efectivo</th><th>Crédito</th><th>Total</th></tr></thead><tbody>`;
+r.byDay.forEach(d=>{h+=`<tr><td>${dmy(d.day)}</td><td>${d.sales}</td><td>${d.units}</td><td>${fmt(d.cash)}</td><td>${fmt(d.credit)}</td><td><strong>${fmt(d.amount)}</strong></td></tr>`});
+h+=`</tbody></table></div>`;
+}
 h+=`<div class="cd"><h3 style="margin-bottom:12px">🚛 Por Camioneta</h3><table><thead><tr><th>Cam.</th><th>Chofer</th><th>Vendidos</th><th>Recaudado</th><th>Efectivo</th><th>Tarjeta</th></tr></thead><tbody>`;
 r.byTruck.forEach(t=>{h+=`<tr><td>${t.truck_name}</td><td>${t.driver_name||'-'}</td><td>${t.sold}</td><td><strong>${fmt(t.amount)}</strong></td><td>${fmt(t.cash)}</td><td>${fmt(t.card)}</td></tr>`});
 h+=`</tbody></table></div>`;
@@ -619,7 +742,7 @@ h+=`<div class="cd" style="padding:12px"><h4 style="margin-bottom:6px;font-size:
 h+=`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--bg3)"><span style="font-size:18px">${s.icon}</span><div style="flex:1"><div style="font-size:12px;font-weight:600">${s.product_name}</div><div class="bar"><div class="bar-f" style="width:${pct}%;background:${bc}"></div></div></div><span style="font-weight:700">${r}</span><span style="font-size:10px;color:var(--t2)">/${s.loaded}</span></div>`}});
 h+=`</div>`;
 h+=`<button class="sb" style="background:var(--ok);color:#fff" onclick="openSaleM(${t.id})">🛒 REGISTRAR VENTA</button>`;
-h+=`<button class="sb" style="background:var(--info);color:#fff" onclick="go('dhist')">📋 MIS VENTAS HOY</button>`;
+h+=`<button class="sb" style="background:var(--info);color:#fff" onclick="go('dhist')">📋 MIS VENTAS</button>`;
 h+=`<button class="sb" style="background:var(--no);color:#fff" onclick="doClosing(${t.id})">📋 CERRAR MI DÍA (1 Click)</button></div>`;
 el('mainC').innerHTML=h;
 window._truckData=t;window._prodsData=prods;
@@ -668,11 +791,22 @@ closeModal();toast('✅ Venta registrada');go('dpanel');
 // ========== DRIVER HISTORY ==========
 async function rDHist(){
 if(!USER.truck_id)return;
-const sales=await API('/sales?truck_id='+USER.truck_id);
-let h=`<div class="dv"><h2 class="st">📋 Mis Ventas de Hoy</h2><div class="cd"><table><thead><tr><th>Hora</th><th>Producto</th><th>Cant.</th><th>Pago</th><th>Total</th></tr></thead><tbody>`;
-sales.forEach(s=>{const time=new Date(s.sold_at).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'});
-h+=`<tr><td>${time}</td><td>${s.icon} ${s.product_name}</td><td>${s.quantity}</td><td>${fpay(s.payment_method)}</td><td><strong>${fmt(s.total)}</strong></td></tr>`});
-h+=`</tbody></table></div><button class="btn bi" onclick="go('dpanel')">← Volver</button></div>`;
+useRange('hoy');
+const sales=await API('/sales'+rangeQS({truck_id:USER.truck_id}));
+let tAmt=0,tUni=0;sales.forEach(s=>{tAmt+=s.total;tUni+=s.quantity});
+const multi=isMultiDay();
+let h=`<div class="dv"><h2 class="st">📋 Mis Ventas <span class="rlbl">— ${rangeLabel()}</span></h2>`;
+h+=rangeBar();
+h+=`<div class="sg">${sc('💵',fmt(tAmt),'Recaudado',1)}${sc('📦',tUni,'Unidades')}</div>`;
+h+=`<div class="cd">`;
+if(!sales.length)h+=`<p class="empty">Sin ventas en este período.</p>`;
+else{
+h+=`<table><thead><tr>${multi?'<th>Fecha</th>':''}<th>Hora</th><th>Producto</th><th>Cant.</th><th>Pago</th><th>Total</th></tr></thead><tbody>`;
+sales.forEach(s=>{const time=hhmm(s.sold_at);
+h+=`<tr>${multi?`<td>${ddmm(s.sold_at)}</td>`:''}<td>${time}</td><td>${s.icon} ${s.product_name}</td><td>${s.quantity}</td><td>${fpay(s.payment_method)}</td><td><strong>${fmt(s.total)}</strong></td></tr>`});
+h+=`</tbody></table>`;
+}
+h+=`</div><button class="btn bi" onclick="go('dpanel')">← Volver</button></div>`;
 el('mainC').innerHTML=h;
 }
 
@@ -744,14 +878,16 @@ closeModal();toast('✅ Precios actualizados');go('prices');
 
 // ========== INVOICES (FACTURAS DE COMPRA) ==========
 async function rInvoices(){
-const invoices=await API('/invoices');
+useRange('todo');
+const invoices=await API('/invoices'+rangeQS());
 let totalCompras=invoices.reduce((a,i)=>a+i.total,0);
 let totalItems=invoices.reduce((a,i)=>a+i.items.reduce((b,it)=>b+it.quantity,0),0);
-let h=`<h2 class="st">🧾 Facturas de Compra</h2>`;
+let h=`<h2 class="st">🧾 Facturas de Compra <span class="rlbl">— ${rangeLabel()}</span></h2>`;
+h+=rangeBar();
 h+=`<div class="sg">${sc('🧾',invoices.length,'Facturas Registradas')}${sc('💰',fmt(totalCompras),'Total Compras',1)}${sc('📦',totalItems,'Cilindros Ingresados')}</div>`;
 h+=`<div class="cd"><div class="cd-h"><h3>🧾 Registro de Facturas</h3><button class="btn bp bsm" onclick="openInvoiceM()">+ Nueva Factura</button></div>`;
 if(invoices.length===0){
-h+=`<p style="color:var(--t2);text-align:center;padding:20px">No hay facturas registradas. Haz click en "+ Nueva Factura" para registrar tu primera compra.</p>`;
+h+=`<p class="empty">${RANGE.from?'No hay facturas en este período. Probá con "Todo" o cambiá las fechas.':'No hay facturas registradas. Haz click en "+ Nueva Factura" para registrar tu primera compra.'}</p>`;
 }else{
 h+=`<table><thead><tr><th>Fecha</th><th>N° Factura</th><th>Proveedor</th><th>Productos</th><th>Total</th><th>Registrada por</th></tr></thead><tbody>`;
 invoices.forEach(inv=>{
@@ -778,7 +914,7 @@ const prods=window._invoiceProds;
 let h=`<h3>🧾 Registrar Factura de Compra</h3>`;
 h+=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">`;
 h+=`<div class="fg"><label>N° Factura</label><input type="text" id="inv_num" placeholder="Ej: F-001234"></div>`;
-h+=`<div class="fg"><label>Fecha</label><input type="date" id="inv_date" value="${new Date().toISOString().slice(0,10)}"></div>`;
+h+=`<div class="fg"><label>Fecha</label><input type="date" id="inv_date" value="${todayISO()}"></div>`;
 h+=`</div>`;
 h+=`<div class="fg"><label>Proveedor</label><input type="text" id="inv_supplier" placeholder="Nombre del proveedor"></div>`;
 h+=`<div style="margin:12px 0 8px;font-size:13px;font-weight:600">📦 Productos comprados:</div>`;
